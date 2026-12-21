@@ -2,6 +2,10 @@
 
 Ask a question and get an interactive answer instead of text: a map with a route, photos, an itinerary you can edit, a calculator with sliders, a dashboard, a playable drum machine. **Claude** writes each answer in [OpenUI Lang](https://openui.com), and the page renders it as it streams.
 
+![An answer to "I'm in San Francisco for a day, plan a sightseeing route for me": photos of the Golden Gate Bridge and Lombard Street, trip facts, and a map of the walking route with numbered stops](docs/screenshot.png)
+
+<sub>Photos from Wikimedia Commons; map by [OpenFreeMap](https://openfreemap.org), data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.</sub>
+
 This is a copy of [thesysdev/open-intelligent-ui](https://github.com/thesysdev/open-intelligent-ui) (MIT) with the model backend replaced by Claude's Messages API and its own look. The component library and the prompt come from the original; the Clash Royale and chess side demos, the other model backends and the benchmark are left out.
 
 ## What's in the demo
