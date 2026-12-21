@@ -1,0 +1,136 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  border: 0 solid;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  line-height: 1.5;
+  -webkit-text-size-adjust: 100%;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: inherit;
+}
+
+img,
+svg,
+video,
+canvas {
+  display: block;
+  max-width: 100%;
+}
+
+img,
+video {
+  height: auto;
+}
+
+table {
+  border-collapse: collapse;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: transparent;
+  cursor: pointer;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+/* Default text takes the theme's Regular weight and tracking, like the
+   react-ui typography tokens; grayscale smoothing keeps macOS from
+   rendering text a shade heavier. */
+body {
+  font-weight: var(--openui-font-weight-regular);
+  font-variation-settings: var(--openui-font-variation-regular);
+  letter-spacing: var(--openui-letter-spacing-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+b,
+strong {
+  font-variation-settings: var(--openui-font-variation-medium);
+}
+
+.chat-shell {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: size;
+  /* layout containment makes .chat-shell the containing block for position: fixed descendants
+     (the expanded map), so they fill the shell rather than the window. */
+  contain: layout;
+}
+
+/* react-ui sizes the agent container and its last-message anchor to the viewport (100dvh);
+   size them to .chat-shell instead so a host that shrinks the body shrinks the chat with it. */
+.chat-shell .openui-agent-container {
+  height: 100%;
+  width: 100%;
+}
+
+.chat-shell .openui-agent-thread-scroll-area--user-message-anchor .openui-agent-thread-messages > *:last-child {
+  min-height: calc(100cqh - 200px);
+}
+
+.welcome-art {
+  width: 232px;
+  height: auto;
+}
+
+/* Eight starters: two rows of four cards instead of one squeezed row. */
+.chat-shell .openui-agent-conversation-starter--card {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+
+/* OpenUI's chat package draws its own mascot (a dog) in the "Working" row and its
+   loading spinner, with no prop to replace it. Hide its paths and show this app's
+   mark instead; the "Working" one pulses while Claude is thinking. */
+.chat-shell .openui-agent-mascot,
+.chat-shell .openui-agent-mascot-loader {
+  background: url("/mark.svg") center / contain no-repeat;
+}
+.chat-shell .openui-agent-mascot > *,
+.chat-shell .openui-agent-mascot-loader > * {
+  display: none;
+}
+.chat-shell .openui-behind-the-scenes__mascot {
+  width: 22px;
+  height: 22px;
+  animation: brand-pulse 1.4s ease-in-out infinite;
+}
+@keyframes brand-pulse {
+  50% { opacity: 0.45; transform: scale(0.92); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-shell .openui-behind-the-scenes__mascot { animation: none; }
+}

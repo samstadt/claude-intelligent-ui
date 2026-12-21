@@ -1,0 +1,149 @@
+# Claude Intelligent UI
+
+Ask a question and get an interactive answer instead of text: a map with a route, photos, an itinerary you can edit, a calculator with sliders, a dashboard, a playable drum machine. **Claude** writes each answer in [OpenUI Lang](https://openui.com), and the page renders it as it streams.
+
+This is a copy of [thesysdev/open-intelligent-ui](https://github.com/thesysdev/open-intelligent-ui) (MIT) with the model backend replaced by Claude's Messages API and its own look. The component library and the prompt come from the original; the Clash Royale and chess side demos, the other model backends and the benchmark are left out.
+
+## What's in the demo
+
+The model streams OpenUI Lang 1.0, and the app renders it with a library of primitives the model arranges itself: no layout is fixed in the components. The primitives and `@functions` come from the [`@openuidev/intelligent-ui-library`](https://www.npmjs.com/package/@openuidev/intelligent-ui-library) component library, and `src/lib/library.ts` extends it (`library.extend`) with what only this app can do: `SearchImage`, `Map` with `MapMarker`, and `@CopyToClipboard`. The components have light and dark tokens, but only `/gallery` (and `/preview`) switch to dark; the chat is light only:
+
+- **Layout:** `Col`, `Row`, `Box` (background, radius, border, sizes, flex), `Grid`, `Card`, `Carousel` (a scrolling, snapping row), `Popover`, `Divider`, `Spacer`.
+- **Text:** `Title`, `Text` (inline **bold**, *italic*, `code`, links), `Caption`, `Label`, `Badge`, `Link`, `List` and `ListItem` (bullets, numbers, a timeline), `Markdown`.
+- **Inputs:** `Button`, `IconButton`, `Pressable`, `Input`, `TextArea`, `Select`, `SegmentedControl`, `Slider`, `Checkbox`, `RadioGroup`, `DatePicker`, `Timer` (a countdown), `Form`. Each input's first argument is its value, usually a `$variable` other statements read.
+- **Media and data:** `SearchImage` (a photo the app finds for a query), `Image` (a given URL), `Icon` (lucide names), `Table` (cells may be components), `Chart` (bar, line, area, pie, donut, scatter), `Map` with `MapMarker` ([MapLibre GL](https://maplibre.org), category filter, expansion, a street route), and `YouTube`.
+- **More text and play:** `Text` takes a list mixing strings and inline components; `Quote`, `Code` (with copy) and `Math` (KaTeX); `Flashcard` (flips) and `Celebration` (confetti when a condition turns true).
+- **Drawing:** `Svg` with `G`, `Circle`, `Ellipse`, `Rect`, `Line`, `Path`, `Polyline`, `Polygon` and `SvgText`, whose attributes take expressions so state can move them; `HtmlView` runs an HTML page (a game, a canvas) in a sandboxed iframe.
+
+- **Functions:** 59 generic `@functions` (from the component library) next to the 1.0 built-ins, so an answer can compute with its own state: lists (`@Append`, `@Remove`, `@Update`, `@Toggle`, `@Includes`, `@Range`, `@Chunk`, `@Shuffle`, ...), numbers (`@Pow`, `@Random`, `@Clamp`, `@Percent`, `@Allocate` for splits that add up to the cent, `@Payment` for loans, `@Convert` for units), text (`@Format`, `@Join`, `@Split`, `@Replace`, `@Capitalize`, `@Plural`, `@Duration`, `@Default`), colors (`@MixColor`), dates (`@Today`, `@FormatDate`, `@AddDays`, `@AddMonths`, `@DaysBetween`, `@MonthsBetween`, `@StartOf`) and data for dashboards (`@GroupBy`, `@Pivot`, `@Top`, `@Between`, `@Bucket`, `@Cumulative`, `@MovingAvg`, `@Change`, `@Histogram`, `@Stats`). A bad argument makes a call evaluate to null, as in 1.0.
+- **Actions:** `@CopyToClipboard(text)`, for copying a shopping list or a split.
+
+The dev-only page `/gallery` renders hand-written programs: a working answer for each of 16 example prompts (from the 7-speed bike to the arcade game), two dashboards over demo data, the prompt's worked examples, and programs that exercise every component.
+
+## Get started
+
+It runs on your own computer, and the answers are billed to **your own** Claude account: nothing is shared with whoever gave you this.
+
+**What you need**
+
+- **Node.js 24 or later.** Download the LTS installer from [nodejs.org](https://nodejs.org) (Mac or Windows), or on a Mac with Homebrew: `brew install node`.
+- **A Claude Console account with credits.** This is the Claude developer platform at [platform.claude.com](https://platform.claude.com), separate from a claude.ai chat subscription. Sign up there and add credits under Billing.
+
+**1. Get the code.** With git:
+
+```bash
+git clone https://github.com/samstadt/claude-intelligent-ui.git
+cd claude-intelligent-ui
+```
+
+Without git: on the GitHub page, choose **Code → Download ZIP**, unzip it, and open a terminal in that folder.
+
+**2. Install it** (a minute or two):
+
+```bash
+npm install
+```
+
+**3. Sign in to Claude, once.** Install Anthropic's `ant` command and sign in; a browser tab opens where you approve it.
+
+```bash
+brew install anthropics/tap/ant
+```
+
+```bash
+ant auth login
+```
+
+On Windows, or a Mac without Homebrew, install `ant` with the [CLI quickstart](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). Or skip `ant` entirely: create an API key in the Console, copy `.env.example` to a file named `.env`, and put the key after `ANTHROPIC_API_KEY=` (remove the `#`).
+
+**4. Start it:**
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000 and try a starter, or ask: `I'm in San Francisco for a day, plan a sightseeing route for me`. Stop it with Ctrl+C in the terminal; start it again with `npm run dev`.
+
+It only answers on your own computer: other people on your network can't open it and spend your credits.
+
+**What it costs.** Most answers are 3 to 5 US cents; a whole game like the drum lab is about 10. The first question after a break of more than five minutes costs about 8 cents more, because the app's instructions to Claude are sent again in full instead of read from the cache. Using an answer (sliders, checkboxes, the drum machine) costs nothing; only asking Claude does. To cap spending, set a monthly limit in the Console.
+
+**How long it takes.** Text usually starts within a second, and most answers finish in 12 to 20 seconds; the drum lab takes about 40.
+
+**If something goes wrong**
+
+| You see | Do this |
+| --- | --- |
+| "Claude: no credentials found" or "no valid credentials" | Run `ant auth login` (or check the key in `.env`), then ask again. If it still fails, stop the app and run `npm run dev` again. |
+| "credit balance is too low" | Add credits under Billing in the Console. |
+| `npm install` complains about the Node version | Install Node 24 or later, then run `npm install` again. |
+| "Port 3000 is in use" | Run `npm run dev -- -p 3001` and open http://localhost:3001. |
+| A photo stays blank | Wikimedia, where photos come from, sometimes refuses requests. Nothing to fix on your side. |
+
+## Using it
+
+- **Ask.** Type a question, or click one of the eight starters under the box ("Plan a dinner menu", "Jam in a drum lab", ...). The answer draws itself as Claude writes it.
+- **Use the answer.** Answers are working pages, not text: change the guest count and the shopping list rescales, tick off stops or ingredients, drag a slider, switch a chart between revenue and units, play the drum machine. None of that calls Claude again, so it's instant and free.
+- **Follow up.** Press a button an answer offers (such as "Give me a timeline for the evening") or type a reply. Claude sees what you changed on the page, so a timeline for a dinner you changed to 7 guests is for 7 guests.
+- **Come back later.** Conversations are kept in this browser; open them from the clock icon in the sidebar, or start a new one with the pencil icon. Clearing the browser's site data deletes them.
+- **Share it** by sending people this repository, not your running copy: each person runs it with their own Claude account. A copy on a network would let anyone who can reach it spend your credits (see "Before deploying it").
+
+## Settings
+
+Optional, in `.env` (copy `.env.example`):
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ANTHROPIC_API_KEY` | none | Not needed after `ant auth login`. Server-side only. |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model that writes answers. |
+| `CLAUDE_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` or `max`. Low starts drawing soonest. |
+| `ALLOWED_ORIGINS` | none | Extra origins allowed to call `/api/chat`, comma-separated. |
+
+## How it works
+
+- **Generation.** `/api/chat` (`src/lib/chat-handler.ts`) builds the full OpenUI 1.0 system prompt from the library spec and prompt options (`generateSystemPrompt`) and streams a Claude response with `client.beta.messages.stream`. Thinking is adaptive (always on for Opus 5.5) at the effort in `CLAUDE_EFFORT`; output is capped at 32,000 tokens.
+- **Streaming.** The route relays Claude's stream events (`message_start`, `content_block_delta`, `message_delta`, `message_stop`, `error`) unchanged as server-sent events. The page reads them with its own small adapter, `claudeStreamAdapter` in `src/lib/claude-stream.ts`, which shows only text: thinking is never displayed. An answer cut off at the token cap, or declined, ends with a message in the chat. Messages go to the server in the chat interface's own format, and the server keeps only user and assistant text.
+- **Server log.** Each answer logs one line: the model, the stop reason, seconds to the first text and to the end, and token counts including cache reads and writes.
+- **Caching.** The system prompt is about 15,000 tokens and the same on every request, so it carries a cache breakpoint; automatic caching covers the growing conversation. Later turns read both from the cache.
+- **Refusals.** Requests opt into server-side fallbacks (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`): if a safety classifier declines, the API reruns the request on a suitable model in the same stream. If every model declines, the page shows "Claude declined this request."
+- **No correction step.** The original ran answers through OpenUI Gateway, which corrected generated OpenUI Lang; here Claude's output is rendered as written. `src/lib/prompt-options.ts` adds rules for mistakes Claude was seen making, such as reading a field with `rows[$metric]`, which OpenUI Lang doesn't support.
+- **State.** Inputs bind to `$variables` (`Slider($price, 0, 100)`), and any statement that reads them updates as the user interacts, with no further call to Claude. Buttons and `Pressable` run `@Set`, `@Reset`, `@ToAssistant`, `@OpenUrl` and `@CopyToClipboard` steps.
+- **Photos.** `SearchImage` asks `/api/wiki` for the lead photo of the Wikipedia article titled like the query, then `/api/image-search` for Wikipedia and Wikimedia Commons results.
+- **Map data.** `/api/street-route` caches street geometry from the public OSRM demo server's driving profile (a road overview, and a demo server not meant for heavy use).
+- **Threads** are kept in the browser's localStorage (`src/lib/chat-storage.tsx`).
+
+## Before deploying it
+
+`npm run dev` and `npm start` listen only on your own computer (`-H 127.0.0.1` in `package.json`). To serve other people you would remove that, and then the routes have no sign-in: `/api/chat` only checks the request's `Origin` header, which a script can set to anything, so anyone who can reach it could spend your Claude credits. Add sign-in and per-person rate limits, and set a spend limit in the Console, first.
+
+## For designers
+
+`npm install && npm run dev`, then open http://localhost:3000/gallery. It needs no API key: every example and component renders from hand-written programs, with Light and Dark at the top right. Check phone width too.
+
+- **Components** come from `@openuidev/intelligent-ui-library`, styled there. The app's own are in `src/lib/components/` (`search-image.tsx`, styled by `components.css`, and `map/`).
+- **Brand.** The mark is a speech bubble with a slider in it: the answer comes back as something you can use. Colors: green `#123C2F`, cream `#FBF5E9`, saffron `#F2A93B`, sand `#E7DCC6`.
+  - `public/mark.svg` is the mark. It is the sidebar logo, the "Working" indicator and the loading spinner. `src/app/icon.svg` (the browser-tab icon) is a copy; keep the two the same.
+  - `public/welcome.svg` is the welcome-screen illustration.
+  - `src/app/apple-icon.tsx` and `src/app/opengraph-image.tsx` generate the home-screen icon and the link-preview image as PNGs at build time; both read the SVGs above through `src/app/brand.tsx`, so editing the SVGs updates them.
+  - The chat package draws its own mascot in the "Working" row and the loading spinner, with no option to replace it; `src/app/globals.css` hides it and shows `mark.svg` instead.
+  - `brand-options/a-tiles/` keeps the first look (three tiles in ink, coral and periwinkle). Its `README.md` says how to switch back.
+- **Tokens** (colors, type, radii, spacing) are in `src/lib/components/theme.css`, with the dark set under `[data-theme="dark"]`. The light set is also declared on `.chat-shell`: otherwise a computer in dark mode would hand the light-only chat dark-mode values (the map's route line turned white). The chat shell around answers is styled in `src/app/globals.css`.
+- **`/gallery`** is the design surface: "Working tools" holds the 16 examples and two dashboards, "Components" one program per component.
+
+How anything looks can change freely. What the model writes must keep working, so keep these as they are, or regenerate the prompt (`npm run generate && npm run prompt`) and tell whoever owns it:
+
+- component and `@function` names, the order of their arguments, and option values such as Button's `"solid" | "outline" | "soft" | "ghost"`;
+- the color names a model can use: `ink`, `muted`, `faint`, `surface`, `info`, `success`, `warning`, `danger`, `purple`, `pink`, `chart1` to `chart6`.
+
+## Checks
+
+```bash
+npm run generate && npm run prompt   # after changing a component schema, a function or the prompt options
+npm test
+npm run typecheck
+npm run build
+```
+
+## License
+
+[MIT](LICENSE), as the original.
