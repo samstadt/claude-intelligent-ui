@@ -122,9 +122,12 @@ function add(into: Totals, t: Totals) {
   for (const key of Object.keys(into) as (keyof Totals)[]) into[key] += t[key] ?? 0;
 }
 
+/** An account's totals by day (YYYY-MM-DD in this computer's time zone). */
+export const accountDays = (account: string, dir = process.cwd()): Record<string, Totals> => read(dir).accounts[account] ?? {};
+
 /** An account's totals for today, the last 7 and 30 days (today included) and all time. */
 export function usageSummary(account: string, dir = process.cwd(), now = new Date()) {
-  const days = read(dir).accounts[account] ?? {};
+  const days = accountDays(account, dir);
   const since = (n: number) => {
     const d = new Date(now);
     d.setDate(d.getDate() - (n - 1));

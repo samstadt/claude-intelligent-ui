@@ -273,3 +273,87 @@ strong {
   font-size: 12px;
   text-align: right;
 }
+
+/* The budget meter in the account menu (CLAUDE_BUDGETS). */
+.budget {
+  margin: 2px 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #eeede9;
+}
+.budget__summary {
+  margin-bottom: 10px;
+  color: #123C2F;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.budget[data-status="behind"] .budget__summary {
+  color: #9a5a00;
+}
+.budget[data-status="over"] .budget__summary {
+  color: #b3412f;
+}
+.budget__row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.budget__name,
+.budget__amount {
+  color: #3d3d3a;
+  font-variant-numeric: tabular-nums;
+}
+.budget__reset {
+  color: #8a8984;
+  font-size: 11px;
+}
+.budget__bar {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: #eeede9;
+}
+.budget__fill {
+  height: 100%;
+  border-radius: 4px;
+  background: #123C2F;
+}
+.budget[data-status="behind"] .budget__fill {
+  background: #F2A93B;
+}
+.budget[data-status="over"] .budget__fill {
+  background: #b3412f;
+}
+.budget__now {
+  position: absolute;
+  top: -4px;
+  width: 2px;
+  height: 16px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: #3d3d3a;
+}
+.budget__caption {
+  position: relative;
+  height: 16px;
+  margin-top: 4px;
+  color: #8a8984;
+  font-size: 11px;
+}
+.budget__caption span {
+  position: absolute;
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.budget__caption span[data-align="start"] {
+  transform: none;
+}
+.budget__caption span[data-align="end"] {
+  transform: translateX(-100%);
+}
+.account-usage__problem {
+  margin: 0 0 8px;
+  color: #b3412f;
+  line-height: 16px;
+}

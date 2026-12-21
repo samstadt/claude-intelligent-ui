@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { withBase } from "@/lib/base-path";
 import { chooseAccount, chosenAccount } from "@/lib/account-choice";
+import type { BudgetStatus } from "@/lib/budget";
 
 const TITLE = "The Claude account answers are billed to, and what it has used here.";
 
@@ -17,7 +18,16 @@ type Totals = {
   cost: number;
   unpriced: number;
 };
-type Usage = { account: string; today: Totals; week: Totals; month: Totals; all: Totals; since: string };
+type Usage = {
+  account: string;
+  today: Totals;
+  week: Totals;
+  month: Totals;
+  all: Totals;
+  since: string;
+  budget: BudgetStatus | null;
+  budgetProblems: string[];
+};
 
 /**
  * The Claude account answers go to, at the top left of the chat. Clicking it opens a menu with
@@ -197,6 +207,13 @@ function UsagePanel({ account, usage }: { account: string; usage: Usage | null }
         Usage on {account}
         {usage?.since && <span> · since {shortDate(usage.since)}</span>}
       </div>
+      {usage?.budget && <BudgetMeter budget={usage.budget} />}
+      {usage?.budgetProblems.length ? (
+        <div className="account-usage__problem">
+          Couldn&apos;t read {usage.budgetProblems.map((p) => `“${p}”`).join(", ")} in CLAUDE_BUDGETS. Write budgets
+          like Personal=20/week.
+        </div>
+      ) : null}
       <table className="account-usage__table">
         <thead>
           <tr>
@@ -227,7 +244,83 @@ function UsagePanel({ account, usage }: { account: string; usage: Usage | null }
       )}
       <div className="account-usage__note">
         Answers from this app only, estimated at list prices. The Claude Console&apos;s Usage page has the bill.
+        {usage && !usage.budget && " Set a budget with CLAUDE_BUDGETS in .env."}
       </div>
     </section>
+  );
+}
+
+const dollars = (n: number) => (n > 0 && n < 0.01 ? "<$0.01" : `$${n.toFixed(n >= 100 || Number.isInteger(n) ? 0 : 2)}`);
+const time = (d: Date) => d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const weekday = (d: Date) => d.toLocaleDateString(undefined, { weekday: "long" });
+const monthDay = (d: Date) => d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+const DAY = 86_400_000;
+
+/** The budget as a bar: spending so far, and a marker for how far through the period it is. */
+function BudgetMeter({ budget }: { budget: BudgetStatus }) {
+  const now = new Date();
+  const start = new Date(budget.start);
+  const resets = new Date(budget.resetsAt);
+  const passAt = budget.passAt ? new Date(budget.passAt) : null;
+  const { period } = budget;
+  const noun = period === "day" ? "today" : `this ${period}`;
+  const name = period === "day" ? "Today" : `This ${period}`;
+  // The reset as people say it: midnight, Monday, or Jan 1 (each at 12:00 AM local time).
+  const reset =
+    period === "day" ? "the midnight reset" : period === "week" ? `${weekday(resets)}'s reset` : `the ${monthDay(resets)} reset`;
+  const resetsLine =
+    period === "day" ? "Resets at midnight" : period === "week" ? `Resets ${weekday(resets)} ${time(resets)}` : `Resets ${monthDay(resets)}`;
+  const spent = `${dollars(budget.spent)}${budget.unpriced ? "+" : ""}`;
+
+  let summary: string;
+  if (budget.status === "over") summary = `Over budget: ${spent} of ${dollars(budget.amount)} spent ${noun}.`;
+  else if (budget.status === "none") summary = `Nothing spent ${noun} yet.`;
+  else if (budget.status === "early") summary = `${spent} spent so far ${noun}; too early to tell the pace.`;
+  else if (budget.status === "behind" && passAt) {
+    const when =
+      period === "day" || passAt.toDateString() === now.toDateString()
+        ? `around ${time(passAt)}`
+        : period === "week"
+          ? `on ${weekday(passAt)}`
+          : `around ${monthDay(passAt)}`;
+    summary = `At this pace you'll pass it ${when}, before ${reset}.`;
+  } else summary = `On track. You should reach ${reset} with room to spare.`;
+
+  const days = Math.round((resets.getTime() - start.getTime()) / DAY);
+  const dayNow = Math.min(days, Math.floor((now.getTime() - start.getTime()) / DAY) + 1);
+  const nowLabel = period === "day" ? `Now: ${time(now)}` : `Now: day ${dayNow} of ${days}`;
+  const fill = Math.min(1, budget.spent / budget.amount);
+  const align = budget.elapsed < 0.25 ? "start" : budget.elapsed > 0.75 ? "end" : "middle";
+
+  return (
+    <div className="budget" data-status={budget.status}>
+      <div className="budget__summary">{summary}</div>
+      <div className="budget__row">
+        <div>
+          <div className="budget__name">{name}</div>
+          <div className="budget__reset">{resetsLine}</div>
+        </div>
+        <div className="budget__amount">
+          {spent} / {dollars(budget.amount)}
+        </div>
+      </div>
+      <div
+        className="budget__bar"
+        role="meter"
+        aria-label={`Spent ${noun}`}
+        aria-valuemin={0}
+        aria-valuemax={budget.amount}
+        aria-valuenow={Math.min(budget.spent, budget.amount)}
+        aria-valuetext={`${spent} of ${dollars(budget.amount)}`}
+      >
+        <div className="budget__fill" style={{ width: `${fill * 100}%` }} />
+        <div className="budget__now" style={{ left: `${budget.elapsed * 100}%` }} />
+      </div>
+      <div className="budget__caption">
+        <span data-align={align} style={{ left: `${budget.elapsed * 100}%` }}>
+          {nowLabel}
+        </span>
+      </div>
+    </div>
   );
 }

@@ -6,7 +6,7 @@ Claude Intelligent UI: a Next.js app where Claude answers in OpenUI Lang and the
 
 - `src/lib/chat-handler.ts`: the `/api/chat` route. Builds the system prompt, calls Claude (`@anthropic-ai/sdk`, `client.beta.messages.stream`) and relays Claude's stream events. It adds web search and web fetch (`CLAUDE_WEB_TOOLS`), continues a turn that stops with `pause_turn`, and records each answer's usage.
 - `src/lib/claude-stream.ts`: the page's stream adapter, turning Claude's events (text, and tool calls and results: web search, web fetch, their code steps and MCP) into the chat interface's events.
-- `src/lib/usage.ts`: the per-account usage tally in the git-ignored `.local/usage.json`, with cost estimates from list prices (update `PRICES` when prices change); `/api/usage` serves it to the account menu (`src/app/account-badge.tsx`).
+- `src/lib/usage.ts`: the per-account usage tally in the git-ignored `.local/usage.json`, with cost estimates from list prices (update `PRICES` when prices change); `/api/usage` serves it to the account menu (`src/app/account-badge.tsx`), with the account's budget from `CLAUDE_BUDGETS` (`src/lib/budget.ts`).
 - `src/lib/mcp.ts`: per-account remote MCP servers from the git-ignored `mcp-servers.json` (see `mcp-servers.example.json`), sent through the MCP connector beta. Tokens come only from `.env`.
 - `src/app/page.tsx`: the chat page and its starter prompts.
 - `src/lib/library.ts` and `src/lib/components/`: the component library the model writes for; `src/lib/prompt-options.ts`: extra prompt rules.

@@ -172,6 +172,7 @@ Optional, in `.env` (copy `.env.example`):
 | `CLAUDE_ACCOUNT_LABEL` | worked out from the above | With one account, the name shown at the top left of the chat, such as `Personal`. |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model that writes answers. Opus 5.5 gives the best answers; Sonnet 5.5 (`claude-sonnet-5-5`) is cheaper. Refusal fallbacks are used only on Opus 5.5 and 5, Sonnet 5.5 and Fable 5.1 and 5.2; effort is left out for models that don't accept it. |
 | `CLAUDE_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` or `max`. Low starts drawing soonest. |
+| `CLAUDE_BUDGETS` | none | Spending budgets per account, as `Label=amount/period` pairs: `Personal=20/week,Work=50/month`. See Budgets. |
 | `CLAUDE_WEB_TOOLS` | `on` | `off` turns web search and web fetch off (see Web search and web fetch). |
 | `ALLOWED_ORIGINS` | none | Extra origins allowed to call `/api/chat`, comma-separated. |
 
@@ -218,7 +219,7 @@ The top left of the chat shows which Claude account answers are billed to. With 
 
 Click it to choose another account from your list. The tick marks the one in use, and below the list is what that account has used (see [Usage](#usage)):
 
-![The account menu open, headed "Answers billed to", listing Personal with a tick and Work below it, then a table of Personal's usage for today, 7 days, 30 days and all time: questions, searches, fetches and estimated cost](docs/account-menu-open.png)
+![The account menu open, headed "Answers billed to", listing Personal with a tick and Work below it, then Personal's daily budget bar (on track, $0.47 of $1) and a table of Personal's usage for today, 7 days, 30 days and all time: questions, searches, fetches and estimated cost](docs/account-menu-open.png)
 
 The arrow keys, Enter and Escape work too.
 
@@ -246,13 +247,28 @@ Claude can search the web and read pages while it answers, so "What are the majo
 
 ### Usage
 
-Click the account name at the top left to see what the account has used through this app: questions, web searches, page fetches and an estimated cost, for today, the last 7 and 30 days and all time, plus today's tokens.
+Click the account name at the top left to see what the account has used through this app: questions, web searches, page fetches and an estimated cost, for today, the last 7 and 30 days and all time, plus today's tokens. With a budget set, a bar above the table shows how spending is going (see [Budgets](#budgets)).
 
 - **Where it's kept:** in `.local/usage.json` in the project folder, on your computer only (git ignores it). Delete the file to start over.
 - **Per account:** each account in the menu has its own tally, by the name shown in the menu.
 - **What it counts:** only answers from this app, and only answers that finished. Claude Code, other apps and failed questions on the same account aren't counted.
 - **The cost is an estimate:** from token counts and list prices, including the cheaper price for tokens read from the cache. The Claude Console's Usage and Cost pages show the real bill. A model without a known price shows a `+` after the cost.
 - **Server log:** each answer's line also names the account, and ends with its searches and fetches when there were any.
+
+### Budgets
+
+Give an account a budget and the menu shows a bar for it above the usage table: what the account has spent in this period, a marker for how far through the period it is, and a line saying how the pace looks ("On track. You should reach Monday's reset with room to spare." or "At this pace you'll pass it on Thursday, before Monday's reset.").
+
+```
+CLAUDE_BUDGETS=Personal=20/week,Work=50/month
+```
+
+- **Format:** `Label=amount/period` pairs, comma-separated. The label is the name in the account menu, the amount is US dollars, and the period is `day`, `week` or `month`. `*=10/week` sets a budget for every account that has no budget of its own. Restart the app after changing `.env`.
+- **Periods:** a day ends at midnight, a week runs Monday to Sunday, and a month is the calendar month, all in your computer's time zone.
+- **Pace:** the line compares spending with how much of the period has gone by. It waits until a tenth of the period has passed before judging the pace, since one answer early on would swing it. The bar turns saffron when the pace would pass the budget, and red once it has.
+- **It only watches:** nothing stops at the budget. To cap what an account can really spend, set a spend limit in the Claude Console.
+- **Same numbers as the table:** the budget uses this app's own estimates, so it leaves out Claude Code and other apps on the same account.
+- A budget entry the app can't read shows in red in the menu, so a typo doesn't go unnoticed.
 
 ### Connecting tools (MCP servers)
 
