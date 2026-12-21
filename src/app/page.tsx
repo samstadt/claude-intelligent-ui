@@ -2,13 +2,14 @@
 import "@/lib/devtools";
 import "@openuidev/react-ui/styles/index.css";
 
-import { AgentInterface, fetchLLM } from "@openuidev/react-ui";
+import { AgentInterface, fetchLLM, useThemeModePreference } from "@openuidev/react-ui";
 import type { ActionEvent } from "@openuidev/react-lang";
 import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Plane, UtensilsCrossed } from "lucide-react";
 import { runLibraryAction } from "@/lib/actions";
 import { claudeStreamAdapter } from "@/lib/claude-stream";
 import { fetchWithAccount } from "@/lib/account-choice";
 import { AccountBadge } from "./account-badge";
+import { ThemeMenu } from "./theme-menu";
 import { withBase } from "@/lib/base-path";
 import { localChatStorage, SaveMessages } from "@/lib/chat-storage";
 import { webUrl } from "@/lib/components/style";
@@ -55,10 +56,12 @@ function onAction(event: ActionEvent) {
 }
 
 export default function Home() {
-  // The library reads its mode from its own ThemeProvider, not from AgentInterface's theme.
+  // Light, Dark or System (the default), kept in this browser. The library reads its mode
+  // from its own ThemeProvider, not from AgentInterface's theme, so both get it.
+  const { preference, setPreference, mode } = useThemeModePreference();
   return (
-    <ThemeProvider mode="light">
-      <div className="chat-shell">
+    <ThemeProvider mode={mode}>
+      <div className="chat-shell" data-theme={mode}>
         <AgentInterface
           llm={llm}
           storage={storage}
@@ -66,10 +69,14 @@ export default function Home() {
           onAction={onAction}
           agentName="Claude"
           logoUrl={withBase("/mark.svg")}
-          theme={{ mode: "light" }}
+          theme={{ mode }}
           starters={starters}
         >
-          <AgentInterface.ThreadHeader showChatTitle={false} start={<AccountBadge />} />
+          <AgentInterface.ThreadHeader
+            showChatTitle={false}
+            start={<AccountBadge />}
+            end={<ThemeMenu preference={preference} onChange={setPreference} />}
+          />
           <AgentInterface.Welcome
             image={<img src={withBase("/welcome.svg")} alt="" className="welcome-art" />}
             title="What can I help with?"

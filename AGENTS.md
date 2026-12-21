@@ -8,7 +8,7 @@ Claude Intelligent UI: a Next.js app where Claude answers in OpenUI Lang and the
 - `src/lib/claude-stream.ts`: the page's stream adapter, turning Claude's events (text, and tool calls and results: web search, web fetch, their code steps and MCP) into the chat interface's events.
 - `src/lib/usage.ts`: the per-account usage tally in the git-ignored `.local/usage.json`, with cost estimates from list prices (update `PRICES` when prices change); `/api/usage` serves it to the account menu (`src/app/account-badge.tsx`), with the account's budget from `CLAUDE_BUDGETS` (`src/lib/budget.ts`).
 - `src/lib/mcp.ts`: per-account remote MCP servers from the git-ignored `mcp-servers.json` (see `mcp-servers.example.json`), sent through the MCP connector beta. Tokens come only from `.env`.
-- `src/app/page.tsx`: the chat page and its starter prompts.
+- `src/app/page.tsx`: the chat page and its starter prompts. The theme (Light / Dark / System, `src/app/theme-menu.tsx`) comes from OpenUI's `useThemeModePreference`; the shell's `data-theme` carries the mode, and the app's own controls use the `--app-*` colors in `globals.css`, set for both modes.
 - `src/lib/library.ts` and `src/lib/components/`: the component library the model writes for; `src/lib/prompt-options.ts`: extra prompt rules.
 - `src/generated/`: generated files. Don't edit them; run `npm run generate && npm run prompt`.
 - `src/app/gallery/`: hand-written programs for every component and example (dev only).

@@ -156,7 +156,8 @@ Open http://localhost:3000 in your browser. To stop it, press Ctrl+C in PowerShe
 - **Ask.** Type a question, or click one of the eight starters under the box ("Plan a dinner menu", "Jam in a drum lab", ...). The answer draws itself as Claude writes it.
 - **Use the answer.** Answers are working pages, not text: change the guest count and the shopping list rescales, tick off stops or ingredients, drag a slider, switch a chart between revenue and units, play the drum machine. None of that calls Claude again, so it's instant and free.
 - **Follow up.** Press a button an answer offers (such as "Give me a timeline for the evening") or type a reply. Claude sees what you changed on the page, so a timeline for a dinner you changed to 7 guests is for 7 guests.
-- **Ask about now.** Claude searches the web for questions that need current information, such as the news, prices or a recent release, and names its sources. The searches show under **Behind the scenes** above the answer.
+- **Ask about now.** Claude searches the web for questions that need current information, such as the news, prices or a recent release, and links each source to the article it came from. The searches show under **Behind the scenes** above the answer.
+- **Light or dark.** The button at the top right picks Light, Dark or System (the default, which follows your computer's setting). The choice is kept in this browser.
 - **Come back later.** Conversations are kept in this browser; open them from the clock icon in the sidebar, or start a new one with the pencil icon. Clearing the browser's site data deletes them.
 - **Share it** by sending people this repository, not your running copy: each person runs it with their own Claude account. A copy on a network would let anyone who can reach it spend your credits (see "Before deploying it").
 
@@ -237,7 +238,7 @@ If you also use Claude Code: when it warns that its own login is about to expire
 Claude can search the web and read pages while it answers, so "What are the major news stories today?" gets today's headlines instead of a list of news sites. Both tools run on Anthropic's servers; nothing extra runs on your computer.
 
 - **When it searches:** only when a question needs current or changing information: news, prices, schedules, recent releases. Questions about stable knowledge ("plan a dinner menu") don't search.
-- **Sources:** the answer names and links the sources it used. Each search, page fetch and filtering step shows under **Behind the scenes**; click a step to see the search terms and the results it found.
+- **Sources:** each source name in the answer is a link to the article or page it came from, taken from the search results (Claude is told never to make up an address). Each search, page fetch and filtering step shows under **Behind the scenes**; click a step to see the search terms and the results it found.
 - **Which pages it reads:** only addresses you gave it or that a search returned. When it tries another address, that step shows as **failed** with "url not in prior context". That's expected, and the answer goes on without it.
 - **Limits per answer:** up to 8 searches and 5 page reads, and at most about 20,000 tokens from any one page.
 - **Today's date:** every request tells Claude the date and your computer's time zone, so it searches for "world news December 21 2026" rather than "news today" (which finds old archive pages). Searches also get your time zone, so results lean local; no city or other location is sent.

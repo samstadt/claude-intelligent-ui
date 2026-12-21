@@ -2,10 +2,11 @@
    borders) follow the OpenUI theme tokens, so components match the Agent
    Interface in light and dark; the dark block only retunes status, chart and
    map colors.
-   .chat-shell is listed too: the chat is light only, but on a Mac in dark mode the
-   OpenUI tokens at :root are the dark ones, and these would inherit them as resolved
-   there (white ink: a white route line, pale borders). Declaring them again on the
-   shell resolves them against the chat's own light tokens. */
+   .chat-shell is listed too: the chat has its own Light / Dark / System choice, which
+   can differ from the computer's, and the tokens would otherwise inherit what they
+   resolve to at :root (white ink in a light chat: a white route line, pale borders).
+   Declaring them again on the shell resolves them against the chat's own tokens; the
+   dark block below, later and as specific, wins when the shell is data-theme="dark". */
 :root,
 [data-theme="light"],
 .chat-shell {

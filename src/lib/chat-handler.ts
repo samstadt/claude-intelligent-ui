@@ -75,7 +75,9 @@ const WEB_RULES =
   "Check how old each result is: if the results are old, or are index, tag or archive pages, search again with different words before giving up. " +
   "Search results include text from the pages: use it, and fetch a page only when you need more. " +
   "Fetch only addresses that the user gave or that a search returned: other addresses are refused. Many news sites refuse fetches; when one does, use the search results or another source instead of trying that site again. " +
-  "When an answer uses them, name the sources in the answer and link each one, and say when you looked if timing matters. Never present search results as your own knowledge.";
+  "When an answer uses them, name the sources in the answer and make each source name a link to the page it came from: Link(\"Reuters\", \"https://…\") where a source is named (such as the corner of a news card), or [Reuters](https://…) inside Text. " +
+  "Use the exact address of the article or page from the results, never one you made up, and never show a source as plain Caption or Text. " +
+  "Say when you looked if timing matters. Never present search results as your own knowledge.";
 
 /** Today's date where this computer is, for Claude. It changes once a day, so caching holds. */
 const today = () =>
