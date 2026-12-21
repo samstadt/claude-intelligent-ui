@@ -117,7 +117,8 @@ strong {
    mark instead; the "Working" one pulses while Claude is thinking. */
 .chat-shell .openui-agent-mascot,
 .chat-shell .openui-agent-mascot-loader {
-  background: url("/mark.svg") center / contain no-repeat;
+  /* Relative, so Next bundles the file and serves it under the base path too. */
+  background: url("../../public/mark.svg") center / contain no-repeat;
 }
 .chat-shell .openui-agent-mascot > *,
 .chat-shell .openui-agent-mascot-loader > * {

@@ -1,3 +1,4 @@
+import { isOwnPageRequest, notAllowed } from "@/lib/same-origin";
 // Wikipedia lookups for photo fallbacks and coordinates. Runs on the server so
 // the browser makes one same-origin request per place and results are cached.
 
@@ -17,6 +18,7 @@ async function get(url: string) {
 }
 
 export async function GET(req: Request) {
+  if (!isOwnPageRequest(req)) return notAllowed();
   const title = new URL(req.url).searchParams.get("title")?.trim();
   if (!title || title.length > 200) return Response.json({ error: { message: "title is required" } }, { status: 400 });
   let info = cache.get(title);

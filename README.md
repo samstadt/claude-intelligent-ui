@@ -29,6 +29,8 @@ It runs on your own computer, and the answers are billed to **your own** Claude 
 - **Node.js 24 or later.** Download the LTS installer from [nodejs.org](https://nodejs.org) (Mac or Windows), or on a Mac with Homebrew: `brew install node`.
 - **A Claude Console account with credits.** This is the Claude developer platform at [platform.claude.com](https://platform.claude.com), separate from a claude.ai chat subscription. Sign up there and add credits under Billing.
 
+The steps below are for a Mac; on Windows, follow [On Windows](#on-windows) instead.
+
 **1. Get the code.** With git:
 
 ```bash
@@ -44,7 +46,7 @@ Without git: on the GitHub page, choose **Code → Download ZIP**, unzip it, and
 npm install
 ```
 
-**3. Sign in to Claude, once.** Install Anthropic's `ant` command and sign in; a browser tab opens where you approve it.
+**3. Sign in to Claude, once.** Install Anthropic's `ant` command (this uses [Homebrew](https://brew.sh)) and sign in; a browser tab opens where you approve it.
 
 ```bash
 brew install anthropics/tap/ant
@@ -54,7 +56,7 @@ brew install anthropics/tap/ant
 ant auth login
 ```
 
-On Windows, or a Mac without Homebrew, install `ant` with the [CLI quickstart](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). Or skip `ant` entirely: create an API key in the Console, copy `.env.example` to a file named `.env`, and put the key after `ANTHROPIC_API_KEY=` (remove the `#`).
+Without Homebrew, install `ant` with the [CLI quickstart](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart). Or skip `ant` entirely: create an API key in the Console under API keys, copy `.env.example` to a file named `.env`, and put the key after `ANTHROPIC_API_KEY=` (remove the `#` in front of it).
 
 **4. Start it:**
 
@@ -66,6 +68,68 @@ Open http://localhost:3000 and try a starter, or ask: `I'm in San Francisco for 
 
 It only answers on your own computer: other people on your network can't open it and spend your credits.
 
+### On Windows
+
+Use **PowerShell** (Start menu → PowerShell). Paste each command and press Enter.
+
+**1. Install Node.js** (and git, if you want it). Either download the LTS **Windows Installer (.msi)** from [nodejs.org](https://nodejs.org) and run it, or:
+
+```powershell
+winget install OpenJS.NodeJS.LTS
+```
+
+```powershell
+winget install Git.Git
+```
+
+Close PowerShell and open a new one afterwards, so it finds `node`, `npm` and `git`.
+
+**2. Get the code.** With git:
+
+```powershell
+git clone https://github.com/samstadt/claude-intelligent-ui.git
+```
+
+```powershell
+cd claude-intelligent-ui
+```
+
+Without git: on the GitHub page, choose **Code → Download ZIP**, right-click the ZIP and choose **Extract All**, then open the extracted folder in File Explorer, click the address bar, type `powershell` and press Enter.
+
+**3. Install it:**
+
+```powershell
+npm install
+```
+
+If PowerShell says "running scripts is disabled on this system", type `npm.cmd` instead of `npm` in every command (for example `npm.cmd install`), or run this once and open a new PowerShell:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+**4. Sign in to Claude.** The simplest way on Windows is an API key. In the [Claude Console](https://platform.claude.com), go to API keys and create one. Then make your settings file and open it in Notepad:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+```powershell
+notepad .env
+```
+
+Find the line `# ANTHROPIC_API_KEY=sk-ant-...`, delete the `# ` at its start, replace `sk-ant-...` with your key, and save. The key stays in that file on your computer; don't share the file. (Or install Anthropic's `ant` command with the [CLI quickstart](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart) and run `ant auth login`, as on a Mac.)
+
+**5. Start it:**
+
+```powershell
+npm run dev
+```
+
+Open http://localhost:3000 in your browser. To stop it, press Ctrl+C in PowerShell (answer `Y` if it asks "Terminate batch job?"); start it again with `npm run dev` from the same folder.
+
+### Costs, speed and problems
+
 **What it costs.** Most answers are 3 to 5 US cents; a whole game like the drum lab is about 10. The first question after a break of more than five minutes costs about 8 cents more, because the app's instructions to Claude are sent again in full instead of read from the cache. Using an answer (sliders, checkboxes, the drum machine) costs nothing; only asking Claude does. To cap spending, set a monthly limit in the Console.
 
 **How long it takes.** Text usually starts within a second, and most answers finish in 12 to 20 seconds; the drum lab takes about 40.
@@ -74,10 +138,12 @@ It only answers on your own computer: other people on your network can't open it
 
 | You see | Do this |
 | --- | --- |
-| "Claude: no credentials found" or "no valid credentials" | Run `ant auth login` (or check the key in `.env`), then ask again. If it still fails, stop the app and run `npm run dev` again. |
+| "Claude: no credentials found" or "no valid credentials" | Run `ant auth login`, or check the key in `.env` (no `#` in front, no spaces or quotes around it). Then stop the app and run `npm run dev` again. |
 | "credit balance is too low" | Add credits under Billing in the Console. |
 | `npm install` complains about the Node version | Install Node 24 or later, then run `npm install` again. |
-| "Port 3000 is in use" | Run `npm run dev -- -p 3001` and open http://localhost:3001. |
+| "Port 3000 is in use" | Run `npx next dev -H 127.0.0.1 -p 3001` and open http://localhost:3001. |
+| "running scripts is disabled on this system" (Windows) | Type `npm.cmd` in place of `npm`, or see step 3 of [On Windows](#on-windows). |
+| `node`, `npm` or `git` "is not recognized" (Windows) | Close PowerShell and open a new one after installing; if it still fails, run the Node.js installer again. |
 | A photo stays blank | Wikimedia, where photos come from, sometimes refuses requests. Nothing to fix on your side. |
 
 ## Using it
@@ -95,7 +161,7 @@ Optional, in `.env` (copy `.env.example`):
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | none | Not needed after `ant auth login`. Server-side only. |
-| `CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model that writes answers. |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model that writes answers. Opus 5.5 gives the best answers; Sonnet 5.5 (`claude-sonnet-5-5`) is cheaper. Refusal fallbacks are used only on Opus 5.5 and 5, Sonnet 5.5 and Fable 5.1 and 5.2; effort is left out for models that don't accept it. |
 | `CLAUDE_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` or `max`. Low starts drawing soonest. |
 | `ALLOWED_ORIGINS` | none | Extra origins allowed to call `/api/chat`, comma-separated. |
 
@@ -114,7 +180,7 @@ Optional, in `.env` (copy `.env.example`):
 
 ## Before deploying it
 
-`npm run dev` and `npm start` listen only on your own computer (`-H 127.0.0.1` in `package.json`). To serve other people you would remove that, and then the routes have no sign-in: `/api/chat` only checks the request's `Origin` header, which a script can set to anything, so anyone who can reach it could spend your Claude credits. Add sign-in and per-person rate limits, and set a spend limit in the Console, first.
+`npm run dev` and `npm start` listen only on your own computer (`-H 127.0.0.1` in `package.json`). To serve other people you would remove that, and then the routes have no sign-in: `/api/chat` only checks the request's `Origin` header, which a script can set to anything, so anyone who can reach it could spend your Claude credits. The photo and map routes (`/api/wiki`, `/api/image-search`, `/api/street-route`) accept only requests from the app's own pages, by the same kind of header check, so they also need that protection. Add sign-in and per-person rate limits, and set a spend limit in the Console, first.
 
 ## For designers
 

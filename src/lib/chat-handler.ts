@@ -30,6 +30,12 @@ const MAX_OUTPUT_TOKENS = 32_000;
 // On a safety decline, the API reruns the request on a model chosen for that kind of
 // decline, inside the same stream; text already sent is kept and continued.
 const FALLBACK_BETA = "server-side-fallback-2026-07-01";
+// Server-side fallbacks exist for these models only; for any other CLAUDE_MODEL the
+// request goes without them, and a decline ends the answer with "Claude declined".
+const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"]);
+// Effort is accepted by current models; these older ones reject it.
+// (Dated ids such as claude-sonnet-4-20250514 are Sonnet 4 and Opus 4.)
+const NO_EFFORT = /^claude-(3|haiku-4|sonnet-4-[025]|opus-4-[012])/;
 
 /**
  * The browser sends the whole conversation each turn. Keep only user and assistant
@@ -107,9 +113,8 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
         system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
         cache_control: { type: "ephemeral" },
         messages,
-        output_config: { effort: EFFORT },
-        betas: [FALLBACK_BETA],
-        fallbacks: "default",
+        ...(NO_EFFORT.test(MODEL) ? {} : { output_config: { effort: EFFORT } }),
+        ...(FALLBACK_MODELS.has(MODEL) ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
       },
       { signal: req.signal }, // stop generating when the browser aborts
     );

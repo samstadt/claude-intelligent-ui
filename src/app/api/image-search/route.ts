@@ -1,3 +1,4 @@
+import { isOwnPageRequest, notAllowed } from "@/lib/same-origin";
 // Photo search for the Image component: Wikipedia lead images for the best
 // matching articles, then Wikimedia Commons files. Runs on the server so the
 // browser makes one same-origin request per description and results are cached.
@@ -49,6 +50,7 @@ async function search(q: string): Promise<string[]> {
 }
 
 export async function GET(req: Request) {
+  if (!isOwnPageRequest(req)) return notAllowed();
   const q = new URL(req.url).searchParams.get("q")?.replace(/\s+/g, " ").trim();
   if (!q || q.length < 2 || q.length > 200) return Response.json({ error: { message: "q must be 2 to 200 characters" } }, { status: 400 });
   let images = cache.get(q);

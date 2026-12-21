@@ -31,3 +31,15 @@ export function hasAllowedOrigin(request: Request) {
   }
   return allowed.has(normalized);
 }
+
+/**
+ * For the GET routes the app's own components fetch (photos, street routes). Browsers send no
+ * Origin header on a same-origin GET, so this also accepts the Sec-Fetch-Site header every
+ * current browser adds. Like the Origin check, it stops other websites, not scripts.
+ */
+export function isOwnPageRequest(request: Request) {
+  return request.headers.get("sec-fetch-site") === "same-origin" || hasAllowedOrigin(request);
+}
+
+/** The answer for a request from somewhere other than the app's own pages. */
+export const notAllowed = () => Response.json({ error: { message: "Not allowed." } }, { status: 403 });

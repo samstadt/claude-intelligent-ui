@@ -1,3 +1,4 @@
+import { isOwnPageRequest, notAllowed } from "@/lib/same-origin";
 // Street geometry between stops, from the public OSRM demo server. Runs on the
 // server so the browser makes a same-origin request and results are cached.
 // OSRM's driving profile is a road overview, not walking or transit directions.
@@ -6,6 +7,7 @@ const cache = new Map<string, [number, number][]>();
 const MAX_STOPS = 25;
 
 export async function GET(req: Request) {
+  if (!isOwnPageRequest(req)) return notAllowed();
   // "lng,lat;lng,lat;..." with at least two valid points.
   const coords = new URL(req.url).searchParams.get("coords") ?? "";
   const points = coords.split(";").map((pair) => pair.split(",").map(Number));
