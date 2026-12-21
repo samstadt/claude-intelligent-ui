@@ -144,6 +144,7 @@ Open http://localhost:3000 in your browser. To stop it, press Ctrl+C in PowerShe
 | --- | --- |
 | "Claude: no credentials found" or "no valid credentials" | Run `ant auth login`, or check the key in `.env` (no `#` in front, no spaces or quotes around it). Then stop the app and run `npm run dev` again. |
 | "credit balance is too low" | Add credits under Billing in the Console. |
+| Signing in says "Your company manages Console access" | Your company controls Console sign-in for your work email; ask its IT administrator to add you. See [Using a work account](#using-a-work-account). |
 | `npm install` complains about the Node version | Install Node 24 or later, then run `npm install` again. |
 | "Port 3000 is in use" | Run `npx next dev -H 127.0.0.1 -p 3001` and open http://localhost:3001. |
 | "running scripts is disabled on this system" (Windows) | Type `npm.cmd` in place of `npm`, or see step 3 of [On Windows](#on-windows). |
@@ -165,28 +166,60 @@ Optional, in `.env` (copy `.env.example`):
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | none | Not needed after `ant auth login`. Server-side only. |
-| `ANTHROPIC_PROFILE` | the active `ant` profile | Which `ant auth login` profile to use (see Switching accounts). |
+| `ANTHROPIC_PROFILE` | the active `ant` profile | Which `ant auth login` profile to use (see Using a work account). |
 | `CLAUDE_ACCOUNT_LABEL` | worked out from the above | The name shown at the top left of the chat, such as `Personal` or `Work`. |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model that writes answers. Opus 5.5 gives the best answers; Sonnet 5.5 (`claude-sonnet-5-5`) is cheaper. Refusal fallbacks are used only on Opus 5.5 and 5, Sonnet 5.5 and Fable 5.1 and 5.2; effort is left out for models that don't accept it. |
 | `CLAUDE_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` or `max`. Low starts drawing soonest. |
 | `ALLOWED_ORIGINS` | none | Extra origins allowed to call `/api/chat`, comma-separated. |
 
-### Switching accounts
+### Using a work account
 
-The label at the top left of the chat shows which Claude account answers are billed to: `API key`, or `Profile: <name>` for an `ant` sign-in, or your own `CLAUDE_ACCOUNT_LABEL`. To keep two accounts, such as a personal one and a work one, sign in to the second under its own profile name:
+The app needs **Claude API** access, billed to a **Claude Console organization** ([platform.claude.com](https://platform.claude.com)). A company's Claude chat plan (claude.ai, or a Claude Code login tied to it) can't be used: those plans cover Anthropic's own apps, and Anthropic doesn't allow other apps to sign in with them. If your company is on a claude.ai Team plan, an owner may be able to claim the plan's monthly API credits for a Console organization.
+
+**1. Get access.** Either way works:
+
+- **Sign-in (no key):** your company adds your work email to its Console organization. You then sign in as in step 2.
+- **API key:** someone creates a key for you in the company's Console. Skip to step 3 and use `ANTHROPIC_API_KEY` in place of `ANTHROPIC_PROFILE`.
+
+If signing in shows **"Your company manages Console access. Ask your IT administrator to add you."**, your company has claimed its email domain in the Console, and only its administrator can let you in. Nothing on your computer changes, and your other sign-ins keep working. A message you could send them:
+
+> Could you add me to our Claude Console organization at platform.claude.com, with API access in a workspace I can use? I'd like to use the Claude API from a tool on my computer, signing in with Anthropic's `ant` CLI. (Or, if you'd rather, an API key works too.)
+
+**2. Sign in under its own profile.** Keep your personal sign-in as it is and add the work one next to it:
 
 ```bash
 ant auth login --profile work
 ```
 
-Then put the one to use in `.env` and restart the app (Ctrl+C, then `npm run dev`):
+In the browser tab, sign in with your **work** email (if it signs you in as your personal account, sign out in that tab or use a private window), and pick the company's organization and workspace. Check that it answers; listing the models is free:
+
+```bash
+ANTHROPIC_PROFILE=work ant models list
+```
+
+**3. Point the app at it.** In `.env`:
 
 ```bash
 ANTHROPIC_PROFILE=work
 CLAUDE_ACCOUNT_LABEL=Work
 ```
 
-To go back, set `ANTHROPIC_PROFILE=default` (the profile your first `ant auth login` made) and `CLAUDE_ACCOUNT_LABEL=Personal`, then restart. Naming the profile is safer than deleting the lines, because without one the app uses whichever profile `ant` last made active; `ant auth status` shows which that is. An `ANTHROPIC_API_KEY` in `.env` takes priority over any profile, so leave it out when you use profiles. Conversations stay in your browser either way; only new questions go to the account shown.
+or, with a key from your company:
+
+```bash
+ANTHROPIC_API_KEY=<the key>
+CLAUDE_ACCOUNT_LABEL=Work
+```
+
+**4. Restart the app** (Ctrl+C, then `npm run dev`) and check that the label at the top left says **Work**.
+
+### Switching accounts
+
+The label at the top left of the chat shows which Claude account answers are billed to: `API key`, or `Profile: <name>` for an `ant` sign-in, or your own `CLAUDE_ACCOUNT_LABEL`. To switch, change `.env` and restart the app.
+
+To go back to your personal account, set `ANTHROPIC_PROFILE=default` (the profile your first `ant auth login` made) and `CLAUDE_ACCOUNT_LABEL=Personal`, then restart. Naming the profile is safer than deleting the lines, because without one the app uses whichever profile `ant` last made active; `ant auth status` shows which that is. An `ANTHROPIC_API_KEY` in `.env` takes priority over any profile, so remove it when you switch to a profile. Conversations stay in your browser either way; only new questions go to the account shown.
+
+If you also use Claude Code: when it warns that its own login is about to expire or has ended, run `/login` in Claude Code before going on. Otherwise Claude Code can switch to an `ant` sign-in without asking, which sends the conversation to that Console organization and bills it there.
 
 ## How it works
 
