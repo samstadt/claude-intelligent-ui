@@ -7,6 +7,7 @@ import type { ActionEvent } from "@openuidev/react-lang";
 import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Plane, UtensilsCrossed } from "lucide-react";
 import { runLibraryAction } from "@/lib/actions";
 import { claudeStreamAdapter } from "@/lib/claude-stream";
+import { AccountBadge } from "./account-badge";
 import { withBase } from "@/lib/base-path";
 import { localChatStorage, SaveMessages } from "@/lib/chat-storage";
 import { webUrl } from "@/lib/components/style";
@@ -65,7 +66,7 @@ export default function Home() {
           theme={{ mode: "light" }}
           starters={starters}
         >
-          <AgentInterface.ThreadHeader showChatTitle={false} />
+          <AgentInterface.ThreadHeader showChatTitle={false} start={<AccountBadge />} />
           <AgentInterface.Welcome
             image={<img src={withBase("/welcome.svg")} alt="" className="welcome-art" />}
             title="What can I help with?"

@@ -1,3 +1,4 @@
+import { accountLabel } from "@/lib/account";
 import { hasAllowedOrigin } from "@/lib/same-origin";
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages";
@@ -149,7 +150,7 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
           // One line per answer in the server log: how long it took and what the cache saved.
           const { model, usage } = await stream.finalMessage();
           console.log(
-            `[chat] ${model} ${stopReason} first text ${(firstTextAt - startedAt) / 1000}s, done ${(Date.now() - startedAt) / 1000}s;` +
+            `[chat] ${accountLabel()} ${model} ${stopReason} first text ${(firstTextAt - startedAt) / 1000}s, done ${(Date.now() - startedAt) / 1000}s;` +
               ` input ${usage.input_tokens}, cache read ${usage.cache_read_input_tokens ?? 0}, cache write ${usage.cache_creation_input_tokens ?? 0}, output ${usage.output_tokens}`,
           );
         } catch (err) {

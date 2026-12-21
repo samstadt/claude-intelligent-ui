@@ -165,9 +165,28 @@ Optional, in `.env` (copy `.env.example`):
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | none | Not needed after `ant auth login`. Server-side only. |
+| `ANTHROPIC_PROFILE` | the active `ant` profile | Which `ant auth login` profile to use (see Switching accounts). |
+| `CLAUDE_ACCOUNT_LABEL` | worked out from the above | The name shown at the top left of the chat, such as `Personal` or `Work`. |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model that writes answers. Opus 5.5 gives the best answers; Sonnet 5.5 (`claude-sonnet-5-5`) is cheaper. Refusal fallbacks are used only on Opus 5.5 and 5, Sonnet 5.5 and Fable 5.1 and 5.2; effort is left out for models that don't accept it. |
 | `CLAUDE_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` or `max`. Low starts drawing soonest. |
 | `ALLOWED_ORIGINS` | none | Extra origins allowed to call `/api/chat`, comma-separated. |
+
+### Switching accounts
+
+The label at the top left of the chat shows which Claude account answers are billed to: `API key`, or `Profile: <name>` for an `ant` sign-in, or your own `CLAUDE_ACCOUNT_LABEL`. To keep two accounts, such as a personal one and a work one, sign in to the second under its own profile name:
+
+```bash
+ant auth login --profile work
+```
+
+Then put the one to use in `.env` and restart the app (Ctrl+C, then `npm run dev`):
+
+```bash
+ANTHROPIC_PROFILE=work
+CLAUDE_ACCOUNT_LABEL=Work
+```
+
+To go back, set `ANTHROPIC_PROFILE=default` (the profile your first `ant auth login` made) and `CLAUDE_ACCOUNT_LABEL=Personal`, then restart. Naming the profile is safer than deleting the lines, because without one the app uses whichever profile `ant` last made active; `ant auth status` shows which that is. An `ANTHROPIC_API_KEY` in `.env` takes priority over any profile, so leave it out when you use profiles. Conversations stay in your browser either way; only new questions go to the account shown.
 
 ## How it works
 
