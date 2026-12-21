@@ -239,7 +239,9 @@ Claude can search the web and read pages while it answers, so "What are the majo
 - **When it searches:** only when a question needs current or changing information: news, prices, schedules, recent releases. Questions about stable knowledge ("plan a dinner menu") don't search.
 - **Sources:** the answer names and links the sources it used. Each search, page fetch and filtering step shows under **Behind the scenes**; click a step to see the search terms and the results it found.
 - **Which pages it reads:** only addresses you gave it or that a search returned. When it tries another address, that step shows as **failed** with "url not in prior context". That's expected, and the answer goes on without it.
-- **Limits per answer:** up to 5 searches and 5 page reads, and at most about 20,000 tokens from any one page.
+- **Limits per answer:** up to 8 searches and 5 page reads, and at most about 20,000 tokens from any one page.
+- **Today's date:** every request tells Claude the date and your computer's time zone, so it searches for "world news December 21 2026" rather than "news today" (which finds old archive pages). Searches also get your time zone, so results lean local; no city or other location is sent.
+- **Sites that refuse:** many news sites refuse automated page reads. Claude then works from the text that comes with the search results, and such a step shows as failed under Behind the scenes.
 - **Cost:** a search is $10 per 1,000 ($0.01 each), plus the tokens of what Claude reads; fetching a page costs only those tokens. Search results are filtered by code that Anthropic runs at no extra charge. A news question with a few searches and page reads comes to about 10 to 15 cents.
 - **Follow-ups:** only the text of earlier answers is sent with the next question, so Claude searches again when it needs fresh results.
 - **Turn them off** with `CLAUDE_WEB_TOOLS=off` in `.env`, then restart the app. A company's Console admin can also turn web search or web fetch off for its organization. That account then answers without the tool (the server log says so once), and the other accounts keep it.

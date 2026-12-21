@@ -51,8 +51,16 @@ const WEB_TOOLS = process.env.CLAUDE_WEB_TOOLS?.trim().toLowerCase() !== "off";
 // tools directly, or the API rejects the request.
 const NO_DYNAMIC_FILTERING = /^claude-(3|haiku-4|sonnet-4-[025]|opus-4-[0125])/;
 const DIRECT = NO_DYNAMIC_FILTERING.test(MODEL) ? { allowed_callers: ["direct" as const] } : {};
+// This computer's time zone, so searches favor local results and Claude knows the local date.
+const TIME_ZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const WEB_TOOL_DEFS: (Anthropic.Beta.Messages.BetaToolUnion & { name: "web_search" | "web_fetch" })[] = [
-  { type: "web_search_20260318", name: "web_search" as const, max_uses: 5, ...DIRECT },
+  {
+    type: "web_search_20260318",
+    name: "web_search" as const,
+    max_uses: 8,
+    ...(TIME_ZONE ? { user_location: { type: "approximate" as const, timezone: TIME_ZONE } } : {}),
+    ...DIRECT,
+  },
   { type: "web_fetch_20260318", name: "web_fetch" as const, max_uses: 5, max_content_tokens: 20_000, ...DIRECT },
 ];
 // A Console admin can turn web search or web fetch off for an organization; a request that
@@ -62,8 +70,17 @@ const WEB_OFF = /\bweb[ _](search|fetch)\b[^.]*\bnot enabled\b/i;
 const webOff = new Map<string, Set<string>>();
 const WEB_RULES =
   "You can search the web and fetch pages. Use them when the question needs current or changing information (news, prices, schedules, recent releases), and not for stable knowledge. " +
-  "Fetch only addresses that the user gave or that a search returned: other addresses are refused. " +
+  "Write specific searches: put the date, or the month and year, in them (such as \"world news December 21 2026\"), or name a topic or a news outlet. " +
+  "Vague searches such as \"top news today\" find archive and reference pages instead of current ones. " +
+  "Check how old each result is: if the results are old, or are index, tag or archive pages, search again with different words before giving up. " +
+  "Search results include text from the pages: use it, and fetch a page only when you need more. " +
+  "Fetch only addresses that the user gave or that a search returned: other addresses are refused. Many news sites refuse fetches; when one does, use the search results or another source instead of trying that site again. " +
   "When an answer uses them, name the sources in the answer and link each one, and say when you looked if timing matters. Never present search results as your own knowledge.";
+
+/** Today's date where this computer is, for Claude. It changes once a day, so caching holds. */
+const today = () =>
+  `Today is ${new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric", timeZone: TIME_ZONE })}` +
+  (TIME_ZONE ? ` (time zone ${TIME_ZONE}).` : ".");
 
 // A long search turn can pause (stop_reason pause_turn); the server continues it this many times.
 const MAX_CONTINUATIONS = 3;
@@ -184,6 +201,7 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
           // One breakpoint on the fixed prompt, plus automatic caching of the growing conversation.
           system: [
             { type: "text", text: system, cache_control: { type: "ephemeral" } },
+            { type: "text", text: today() },
             ...(webTools().length ? [{ type: "text" as const, text: WEB_RULES }] : []),
           ],
           cache_control: { type: "ephemeral" },
