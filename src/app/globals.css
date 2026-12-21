@@ -155,3 +155,35 @@ strong {
   border-radius: 50%;
   background: #F2A93B;
 }
+.account-badge--menu {
+  position: relative;
+  padding-right: 24px;
+  cursor: pointer;
+}
+.account-badge--menu::after {
+  content: "";
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: translateY(-70%) rotate(45deg);
+  pointer-events: none;
+}
+.account-badge--menu select {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  padding: 0 0 0 0;
+  margin: 0 -24px 0 0;
+  padding-right: 24px;
+  cursor: pointer;
+  outline: none;
+}
+.account-badge--menu:focus-within {
+  box-shadow: 0 0 0 2px #123C2F33;
+}

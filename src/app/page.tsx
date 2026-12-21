@@ -7,6 +7,7 @@ import type { ActionEvent } from "@openuidev/react-lang";
 import { ChartColumn, ChefHat, Dog, Drum, Hammer, MapPinned, Plane, UtensilsCrossed } from "lucide-react";
 import { runLibraryAction } from "@/lib/actions";
 import { claudeStreamAdapter } from "@/lib/claude-stream";
+import { fetchWithAccount } from "@/lib/account-choice";
 import { AccountBadge } from "./account-badge";
 import { withBase } from "@/lib/base-path";
 import { localChatStorage, SaveMessages } from "@/lib/chat-storage";
@@ -40,6 +41,8 @@ const llm = fetchLLM({
   url: withBase("/api/chat"),
   // Claude's own stream events; messages go out in the chat's own format (the default).
   streamAdapter: claudeStreamAdapter(),
+  // Names the account picked in the header, so a switch applies from the next question on.
+  fetch: fetchWithAccount,
 });
 
 // Threads and messages persist in localStorage (created once, on the client).

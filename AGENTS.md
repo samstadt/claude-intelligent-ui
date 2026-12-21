@@ -15,7 +15,7 @@ Claude Intelligent UI: a Next.js app where Claude answers in OpenUI Lang and the
 
 - Claude only. Don't add other model providers, their SDKs, or their wire formats.
 - Model and effort come from `CLAUDE_MODEL` (default `claude-opus-5-5`) and `CLAUDE_EFFORT` (default `low`). Opus 5.5 always thinks: don't send a `thinking` setting, and don't end the conversation with an assistant turn (no prefill).
-- Credentials: `ant auth login` (pick a profile with `ANTHROPIC_PROFILE`), or `ANTHROPIC_API_KEY` in `.env`. Never put a key in code or in the browser. `src/lib/account.ts` names the account for the header label; keep its order the same as the SDK's.
+- Credentials: `ant auth login` (pick a profile with `ANTHROPIC_PROFILE`), or `ANTHROPIC_API_KEY` in `.env`. Never put a key in code or in the browser. `src/lib/account.ts` reads the accounts (`CLAUDE_ACCOUNTS`) and names the single-account label in the SDK's own credential order; the page names its pick in the `x-claude-account` header (`src/lib/account-choice.ts`), and the server accepts only listed accounts.
 - Keep component and `@function` names and argument order stable, or regenerate the prompt (see README, "For designers").
 - Before finishing a change: `npm test`, `npm run typecheck` and `npm run build`.
 

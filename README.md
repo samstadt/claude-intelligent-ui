@@ -167,7 +167,8 @@ Optional, in `.env` (copy `.env.example`):
 | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | none | Not needed after `ant auth login`. Server-side only. |
 | `ANTHROPIC_PROFILE` | the active `ant` profile | Which `ant auth login` profile to use (see Using a work account). |
-| `CLAUDE_ACCOUNT_LABEL` | worked out from the above | The name shown at the top left of the chat, such as `Personal` or `Work`. |
+| `CLAUDE_ACCOUNTS` | none | Several accounts to pick from at the top left, as `Label=profile` pairs: `Personal=default,Work=work`. The first is the default. See Switching accounts. |
+| `CLAUDE_ACCOUNT_LABEL` | worked out from the above | With one account, the name shown at the top left of the chat, such as `Personal`. |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model that writes answers. Opus 5.5 gives the best answers; Sonnet 5.5 (`claude-sonnet-5-5`) is cheaper. Refusal fallbacks are used only on Opus 5.5 and 5, Sonnet 5.5 and Fable 5.1 and 5.2; effort is left out for models that don't accept it. |
 | `CLAUDE_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` or `max`. Low starts drawing soonest. |
 | `ALLOWED_ORIGINS` | none | Extra origins allowed to call `/api/chat`, comma-separated. |
@@ -197,27 +198,26 @@ In the browser tab, sign in with your **work** email (if it signs you in as your
 ANTHROPIC_PROFILE=work ant models list
 ```
 
-**3. Point the app at it.** In `.env`:
+**3. Add it to the app.** To keep both and switch in the app, list them in `.env`, default first:
 
 ```bash
-ANTHROPIC_PROFILE=work
-CLAUDE_ACCOUNT_LABEL=Work
+CLAUDE_ACCOUNTS=Personal=default,Work=work
 ```
 
-or, with a key from your company:
+(`default` is the profile your first `ant auth login` made; `ant auth status` shows your profiles.) With a key from your company instead, there is no profile to list: use it on its own, with `ANTHROPIC_API_KEY=<the key>` and `CLAUDE_ACCOUNT_LABEL=Work`, and the menu isn't shown.
 
-```bash
-ANTHROPIC_API_KEY=<the key>
-CLAUDE_ACCOUNT_LABEL=Work
-```
-
-**4. Restart the app** (Ctrl+C, then `npm run dev`) and check that the label at the top left says **Work**.
+**4. Restart the app** (Ctrl+C, then `npm run dev`). The top left now shows a menu, **Personal ▾**; pick **Work** there.
 
 ### Switching accounts
 
-The label at the top left of the chat shows which Claude account answers are billed to: `API key`, or `Profile: <name>` for an `ant` sign-in, or your own `CLAUDE_ACCOUNT_LABEL`. To switch, change `.env` and restart the app.
+The top left of the chat shows which Claude account answers are billed to. With `CLAUDE_ACCOUNTS` set it is a menu: pick an account and every question from then on goes to it, until you pick another. This browser remembers the choice. Answers already on the page stay as they are, and a conversation can move between accounts.
 
-To go back to your personal account, set `ANTHROPIC_PROFILE=default` (the profile your first `ant auth login` made) and `CLAUDE_ACCOUNT_LABEL=Personal`, then restart. Naming the profile is safer than deleting the lines, because without one the app uses whichever profile `ant` last made active; `ant auth status` shows which that is. An `ANTHROPIC_API_KEY` in `.env` takes priority over any profile, so remove it when you switch to a profile. Conversations stay in your browser either way; only new questions go to the account shown.
+- An account whose sign-in is missing or has expired answers with "the Work account isn't signed in on this computer", naming the command to fix it (`ant auth login --profile work`). The others keep working.
+- Only accounts listed in `.env` can be picked, and the profile names stay on the server.
+- Each answer's line in the server log starts with the account it used.
+- Prompt caching is kept per account, so the first question after switching costs the full prompt again (a few cents).
+
+Without `CLAUDE_ACCOUNTS` there is one account, shown as a label: `API key`, `Profile: <name>` for an `ant` sign-in (pick one with `ANTHROPIC_PROFILE`), or your own `CLAUDE_ACCOUNT_LABEL`. Without a named profile the app uses whichever one `ant` last made active, which can change when you sign in to another, so name it. An `ANTHROPIC_API_KEY` takes priority over `ANTHROPIC_PROFILE`, but not over the profiles in `CLAUDE_ACCOUNTS`.
 
 If you also use Claude Code: when it warns that its own login is about to expire or has ended, run `/login` in Claude Code before going on. Otherwise Claude Code can switch to an `ant` sign-in without asking, which sends the conversation to that Console organization and bills it there.
 

@@ -1,4 +1,4 @@
-import { accountLabel } from "@/lib/account";
+import { ACCOUNT_HEADER, accountFor, type Account } from "@/lib/account";
 import { hasAllowedOrigin } from "@/lib/same-origin";
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages";
@@ -65,7 +65,11 @@ function toMessages(messages: unknown): BetaMessageParam[] | null {
 }
 
 /** A short message for the page when the request to Claude fails before it streams. */
-function describe(err: unknown): { status: number; message: string } {
+function describe(err: unknown, account: Account): { status: number; message: string } {
+  // A named profile that `ant` has no sign-in for fails here, before any request is sent.
+  if (account.profile && err instanceof Anthropic.AnthropicError && !(err instanceof Anthropic.APIError)) {
+    return { status: 500, message: `Claude: the ${account.label} account isn't signed in on this computer. Run \`ant auth login --profile ${account.profile}\`, then ask again.` };
+  }
   if (err instanceof Anthropic.AuthenticationError) {
     return { status: 500, message: "Claude: no valid credentials. Run `ant auth login`, or set ANTHROPIC_API_KEY in .env." };
   }
@@ -84,7 +88,8 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
 
   // Created on first request so the app builds without credentials. With no
   // arguments it uses ANTHROPIC_API_KEY, or the profile from `ant auth login`.
-  let client: Anthropic | undefined;
+  // One client per account, created on its first request.
+  const clients = new Map<string, Anthropic>();
 
   return async function POST(req: Request) {
     // No sign-in, so only the app's own pages may use it (see same-origin.ts).
@@ -104,7 +109,23 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
     }
     if (!messages) return Response.json({ error: { message: "messages must include a user message" } }, { status: 400 });
 
-    client ??= new Anthropic();
+    // The page names the account picked in the header; only accounts from .env are accepted.
+    let requested: string | null = null;
+    try {
+      requested = req.headers.get(ACCOUNT_HEADER) ? decodeURIComponent(req.headers.get(ACCOUNT_HEADER) ?? "") : null;
+    } catch {
+      requested = "\u0000"; // undecodable: matches no account
+    }
+    const account = accountFor(requested);
+    if (!account) {
+      return Response.json({ error: { message: "That Claude account isn't set up here any more. Pick one at the top left." } }, { status: 400 });
+    }
+    const key = account.profile ?? "";
+    let client = clients.get(key);
+    if (!client) {
+      client = account.profile ? new Anthropic({ profile: account.profile }) : new Anthropic();
+      clients.set(key, client);
+    }
     const startedAt = Date.now();
     const stream = client.beta.messages.stream(
       {
@@ -128,7 +149,7 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
       first = await events.next();
     } catch (err) {
       console.error(err);
-      const { status, message } = describe(err);
+      const { status, message } = describe(err, account);
       return Response.json({ error: { message } }, { status });
     }
 
@@ -150,13 +171,13 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
           // One line per answer in the server log: how long it took and what the cache saved.
           const { model, usage } = await stream.finalMessage();
           console.log(
-            `[chat] ${accountLabel()} ${model} ${stopReason} first text ${(firstTextAt - startedAt) / 1000}s, done ${(Date.now() - startedAt) / 1000}s;` +
+            `[chat] ${account.label} ${model} ${stopReason} first text ${(firstTextAt - startedAt) / 1000}s, done ${(Date.now() - startedAt) / 1000}s;` +
               ` input ${usage.input_tokens}, cache read ${usage.cache_read_input_tokens ?? 0}, cache write ${usage.cache_creation_input_tokens ?? 0}, output ${usage.output_tokens}`,
           );
         } catch (err) {
           if (!req.signal.aborted) console.error(err);
           // The same shape as the API's own error event.
-          send(controller, { type: "error", error: { type: "api_error", message: describe(err).message } });
+          send(controller, { type: "error", error: { type: "api_error", message: describe(err, account).message } });
         } finally {
           controller.close();
         }
