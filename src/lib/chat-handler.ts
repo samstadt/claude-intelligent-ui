@@ -72,6 +72,11 @@ function describe(err: unknown, account: Account): { status: number; message: st
     return { status: 500, message: `Claude: the ${account.label} account isn't signed in on this computer. Run \`ant auth login --profile ${account.profile}\`, then ask again.` };
   }
   if (err instanceof Anthropic.AuthenticationError) {
+    // An expired sign-in. For a named account, the fix is signing in to that profile again,
+    // not the default one (which would put another organization behind the default account).
+    if (account.profile) {
+      return { status: 500, message: `Claude: the ${account.label} account's sign-in has expired or isn't valid. Run \`ant auth login --profile ${account.profile}\`, then ask again.` };
+    }
     return { status: 500, message: "Claude: no valid credentials. Run `ant auth login`, or set ANTHROPIC_API_KEY in .env." };
   }
   // An SDK error that is not an API error, before any request was sent: no credentials were found.
@@ -87,9 +92,8 @@ function describe(err: unknown, account: Account): { status: number; message: st
 export function createChatHandler(librarySpec: LibrarySpec, promptOptions: PromptOptions) {
   const system = generateSystemPrompt({ library: librarySpec, promptOptions });
 
-  // Created on first request so the app builds without credentials. With no
-  // arguments it uses ANTHROPIC_API_KEY, or the profile from `ant auth login`.
-  // One client per account, created on its first request.
+  // One client per account, created on its first request so the app builds without
+  // credentials. With no profile it uses ANTHROPIC_API_KEY, or the profile from `ant auth login`.
   const clients = new Map<string, Anthropic>();
 
   return async function POST(req: Request) {
@@ -162,6 +166,11 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
       first = await events.next();
     } catch (err) {
       console.error(err);
+      // The SDK reads a sign-in once, when the client is made, and keeps a failure. Drop the
+      // client after a sign-in failure, so the next question after `ant auth login` reads it again.
+      if (err instanceof Anthropic.AuthenticationError || (err instanceof Anthropic.AnthropicError && !(err instanceof Anthropic.APIError))) {
+        clients.delete(key);
+      }
       const { status, message } = describe(err, account);
       return Response.json({ error: { message } }, { status });
     }
