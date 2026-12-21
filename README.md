@@ -212,6 +212,10 @@ CLAUDE_ACCOUNTS=Personal=default,Work=work
 
 The top left of the chat shows which Claude account answers are billed to. With `CLAUDE_ACCOUNTS` set it is a menu: pick an account and every question from then on goes to it, until you pick another. This browser remembers the choice. Answers already on the page stay as they are, and a conversation can move between accounts.
 
+![The account menu at the top left of the chat, next to the app's logo, showing "Personal" with a dot and a down arrow](docs/account-menu.png)
+
+Click it to choose another account from your list.
+
 - An account whose sign-in is missing or has expired answers with "the Work account isn't signed in on this computer", naming the command to fix it (`ant auth login --profile work`). The others keep working.
 - Only accounts listed in `.env` can be picked, and the profile names stay on the server.
 - Each answer's line in the server log starts with the account it used.
