@@ -1,4 +1,5 @@
 import { ACCOUNT_HEADER, accountFor, type Account } from "@/lib/account";
+import { MCP_BETA, McpConfigError, mcpFor, type McpSetup } from "@/lib/mcp";
 import { hasAllowedOrigin } from "@/lib/same-origin";
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages";
@@ -126,6 +127,16 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
       client = account.profile ? new Anthropic({ profile: account.profile }) : new Anthropic();
       clients.set(key, client);
     }
+    // The account's MCP servers, if mcp-servers.json lists any (see src/lib/mcp.ts).
+    let mcp: McpSetup | null;
+    try {
+      mcp = mcpFor(account.label);
+    } catch (err) {
+      if (!(err instanceof McpConfigError)) throw err;
+      return Response.json({ error: { message: err.message } }, { status: 500 });
+    }
+    const fallback = FALLBACK_MODELS.has(MODEL);
+    const betas = [...(fallback ? [FALLBACK_BETA] : []), ...(mcp ? [MCP_BETA] : [])];
     const startedAt = Date.now();
     const stream = client.beta.messages.stream(
       {
@@ -136,7 +147,9 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
         cache_control: { type: "ephemeral" },
         messages,
         ...(NO_EFFORT.test(MODEL) ? {} : { output_config: { effort: EFFORT } }),
-        ...(FALLBACK_MODELS.has(MODEL) ? { betas: [FALLBACK_BETA], fallbacks: "default" as const } : {}),
+        ...(betas.length ? { betas } : {}),
+        ...(fallback ? { fallbacks: "default" as const } : {}),
+        ...(mcp ? { mcp_servers: mcp.servers, tools: mcp.toolsets } : {}),
       },
       { signal: req.signal }, // stop generating when the browser aborts
     );
@@ -169,10 +182,12 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
             send(controller, event);
           }
           // One line per answer in the server log: how long it took and what the cache saved.
-          const { model, usage } = await stream.finalMessage();
+          const { model, usage, content } = await stream.finalMessage();
+          const mcpCalls = content.filter((block) => block.type === "mcp_tool_use").length;
           console.log(
             `[chat] ${account.label} ${model} ${stopReason} first text ${(firstTextAt - startedAt) / 1000}s, done ${(Date.now() - startedAt) / 1000}s;` +
-              ` input ${usage.input_tokens}, cache read ${usage.cache_read_input_tokens ?? 0}, cache write ${usage.cache_creation_input_tokens ?? 0}, output ${usage.output_tokens}`,
+              ` input ${usage.input_tokens}, cache read ${usage.cache_read_input_tokens ?? 0}, cache write ${usage.cache_creation_input_tokens ?? 0}, output ${usage.output_tokens}` +
+              (mcp ? `; MCP calls ${mcpCalls}` : ""),
           );
         } catch (err) {
           if (!req.signal.aborted) console.error(err);

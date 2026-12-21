@@ -44,3 +44,6 @@ yarn-error.log*
 next-env.d.ts
 
 
+
+# MCP servers for this computer (see mcp-servers.example.json)
+/mcp-servers.json

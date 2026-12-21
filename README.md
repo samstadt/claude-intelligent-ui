@@ -225,6 +225,55 @@ Without `CLAUDE_ACCOUNTS` there is one account, shown as a label: `API key`, `Pr
 
 If you also use Claude Code: when it warns that its own login is about to expire or has ended, run `/login` in Claude Code before going on. Otherwise Claude Code can switch to an `ant` sign-in without asking, which sends the conversation to that Console organization and bills it there.
 
+### Connecting tools (MCP servers)
+
+Claude can use tools from remote MCP servers while it answers: searching a wiki, looking up an issue in a tracker, and so on. Each account gets its own list, so a work tool is only used when **Work** is picked. The connection goes through the Claude API's MCP connector, which is in beta: Anthropic's servers call the MCP server by its URL, so it must be reachable from the internet over `https://`. A server that runs only on your computer can't be used this way.
+
+1. Copy the example, which is a file that stays on your computer (`mcp-servers.json` is git-ignored):
+
+   ```bash
+   cp mcp-servers.example.json mcp-servers.json
+   ```
+
+2. List the servers under the account name shown at the top left, or under `"*"` for every account:
+
+   ```json
+   {
+     "*": [
+       { "name": "deepwiki", "url": "https://mcp.deepwiki.com/mcp" }
+     ],
+     "Work": [
+       {
+         "name": "tracker",
+         "url": "https://mcp.example.com/mcp",
+         "tokenEnv": "WORK_TRACKER_TOKEN",
+         "tools": ["search", "get_issue"]
+       }
+     ]
+   }
+   ```
+
+   - `name`: your short name for the server (letters, digits, `-`, `_`).
+   - `url`: the server's address from its documentation.
+   - `tokenEnv` (optional): for a server that needs a sign-in, the name of a variable in `.env` that holds its access token, such as `WORK_TRACKER_TOKEN=...`. The token never goes in this file. Restart the app after changing `.env`.
+   - `tools` (optional): turn on only these tools. Without it, every tool the server offers is on. List only the read-only ones if Claude shouldn't change anything.
+
+3. Ask something the tool can answer, such as "Using DeepWiki, what is the anthropics/anthropic-sdk-typescript repo for?" Changes to `mcp-servers.json` apply from the next question, with no restart.
+
+Each call shows under **Behind the scenes** above the answer. Click it to see what Claude sent and what came back:
+
+![The Behind the scenes panel open above an answer, showing a call to deepwiki's ask wiki question tool with its input and the text it returned](docs/mcp-tool-call.png)
+
+Good to know:
+
+- **Tokens:** many servers sign in with OAuth. The access token is yours to get and to renew when it expires: `npx @modelcontextprotocol/inspector` can walk you through the sign-in (see Anthropic's MCP connector guide). A company server may need your IT team's approval first.
+- **Your data:** what the tool returns is sent to Claude on the account you picked, and is kept under Anthropic's standard retention policy. The MCP connector isn't covered by zero data retention. Connect only servers you trust, since what a tool returns can try to steer Claude.
+- **Company settings:** an organization admin can turn the MCP connector off in the Claude Console. Questions on that account then fail with an error that names `organization_mcp_servers_disabled`.
+- **Speed:** an answer that uses a tool starts after the tool replies, and its text tends to arrive all at once instead of streaming in.
+- **Follow-ups:** only the text of earlier answers is sent with the next question, so Claude calls a tool again when it needs the data again.
+- **Mistakes in the file:** a bad entry, or a missing token, is shown in the chat as the error for the next question, instead of being skipped.
+- **Server log:** for an account with MCP servers, each answer's line ends with how many calls it made (`MCP calls 1`).
+
 ## How it works
 
 - **Generation.** `/api/chat` (`src/lib/chat-handler.ts`) builds the full OpenUI 1.0 system prompt from the library spec and prompt options (`generateSystemPrompt`) and streams a Claude response with `client.beta.messages.stream`. Thinking is adaptive (always on for Opus 5.5) at the effort in `CLAUDE_EFFORT`; output is capped at 32,000 tokens.

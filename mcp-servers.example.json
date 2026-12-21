@@ -1,0 +1,13 @@
+{
+  "*": [
+    { "name": "deepwiki", "url": "https://mcp.deepwiki.com/mcp" }
+  ],
+  "Work": [
+    {
+      "name": "tracker",
+      "url": "https://mcp.example.com/mcp",
+      "tokenEnv": "WORK_TRACKER_TOKEN",
+      "tools": ["search", "get_issue"]
+    }
+  ]
+}
