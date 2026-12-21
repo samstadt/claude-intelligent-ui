@@ -47,3 +47,6 @@ next-env.d.ts
 
 # MCP servers for this computer (see mcp-servers.example.json)
 /mcp-servers.json
+
+# Usage tally for this computer (src/lib/usage.ts)
+/.local/

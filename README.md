@@ -134,7 +134,7 @@ Open http://localhost:3000 in your browser. To stop it, press Ctrl+C in PowerShe
 
 ### Costs, speed and problems
 
-**What it costs.** Most answers are 3 to 5 US cents; a whole game like the drum lab is about 10. The first question after a break of more than five minutes costs about 8 cents more, because the app's instructions to Claude are sent again in full instead of read from the cache. Using an answer (sliders, checkboxes, the drum machine) costs nothing; only asking Claude does. To cap spending, set a monthly limit in the Console.
+**What it costs.** Most answers are 3 to 5 US cents; a whole game like the drum lab is about 10. The first question after a break of more than five minutes costs about 8 cents more, because the app's instructions to Claude are sent again in full instead of read from the cache. Using an answer (sliders, checkboxes, the drum machine) costs nothing; only asking Claude does. An answer that searches the web costs more: about 10 to 15 cents for a news question (see [Web search and web fetch](#web-search-and-web-fetch)). The account menu at the top left shows what each account has used (see [Usage](#usage)). To cap spending, set a monthly limit in the Console.
 
 **How long it takes.** Text usually starts within a second, and most answers finish in 12 to 20 seconds; the drum lab takes about 40.
 
@@ -156,6 +156,7 @@ Open http://localhost:3000 in your browser. To stop it, press Ctrl+C in PowerShe
 - **Ask.** Type a question, or click one of the eight starters under the box ("Plan a dinner menu", "Jam in a drum lab", ...). The answer draws itself as Claude writes it.
 - **Use the answer.** Answers are working pages, not text: change the guest count and the shopping list rescales, tick off stops or ingredients, drag a slider, switch a chart between revenue and units, play the drum machine. None of that calls Claude again, so it's instant and free.
 - **Follow up.** Press a button an answer offers (such as "Give me a timeline for the evening") or type a reply. Claude sees what you changed on the page, so a timeline for a dinner you changed to 7 guests is for 7 guests.
+- **Ask about now.** Claude searches the web for questions that need current information, such as the news, prices or a recent release, and names its sources. The searches show under **Behind the scenes** above the answer.
 - **Come back later.** Conversations are kept in this browser; open them from the clock icon in the sidebar, or start a new one with the pencil icon. Clearing the browser's site data deletes them.
 - **Share it** by sending people this repository, not your running copy: each person runs it with their own Claude account. A copy on a network would let anyone who can reach it spend your credits (see "Before deploying it").
 
@@ -171,6 +172,7 @@ Optional, in `.env` (copy `.env.example`):
 | `CLAUDE_ACCOUNT_LABEL` | worked out from the above | With one account, the name shown at the top left of the chat, such as `Personal`. |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | The Claude model that writes answers. Opus 5.5 gives the best answers; Sonnet 5.5 (`claude-sonnet-5-5`) is cheaper. Refusal fallbacks are used only on Opus 5.5 and 5, Sonnet 5.5 and Fable 5.1 and 5.2; effort is left out for models that don't accept it. |
 | `CLAUDE_EFFORT` | `low` | `low`, `medium`, `high`, `xhigh` or `max`. Low starts drawing soonest. |
+| `CLAUDE_WEB_TOOLS` | `on` | `off` turns web search and web fetch off (see Web search and web fetch). |
 | `ALLOWED_ORIGINS` | none | Extra origins allowed to call `/api/chat`, comma-separated. |
 
 ### Using a work account
@@ -214,9 +216,9 @@ The top left of the chat shows which Claude account answers are billed to. With 
 
 ![The account menu at the top left of the chat, next to the app's logo, showing "Personal" with a dot and a down arrow](docs/account-menu.png)
 
-Click it to choose another account from your list. The tick marks the one in use:
+Click it to choose another account from your list. The tick marks the one in use, and below the list is what that account has used (see [Usage](#usage)):
 
-![The account menu open, headed "Answers billed to", listing Personal with a tick and Work below it](docs/account-menu-open.png)
+![The account menu open, headed "Answers billed to", listing Personal with a tick and Work below it, then a table of Personal's usage for today, 7 days, 30 days and all time: questions, searches, fetches and estimated cost](docs/account-menu-open.png)
 
 The arrow keys, Enter and Escape work too.
 
@@ -228,6 +230,29 @@ The arrow keys, Enter and Escape work too.
 Without `CLAUDE_ACCOUNTS` there is one account, shown as a label: `API key`, `Profile: <name>` for an `ant` sign-in (pick one with `ANTHROPIC_PROFILE`), or your own `CLAUDE_ACCOUNT_LABEL`. Without a named profile the app uses whichever one `ant` last made active, which can change when you sign in to another, so name it. An `ANTHROPIC_API_KEY` takes priority over `ANTHROPIC_PROFILE`, but not over the profiles in `CLAUDE_ACCOUNTS`.
 
 If you also use Claude Code: when it warns that its own login is about to expire or has ended, run `/login` in Claude Code before going on. Otherwise Claude Code can switch to an `ant` sign-in without asking, which sends the conversation to that Console organization and bills it there.
+
+### Web search and web fetch
+
+Claude can search the web and read pages while it answers, so "What are the major news stories today?" gets today's headlines instead of a list of news sites. Both tools run on Anthropic's servers; nothing extra runs on your computer.
+
+- **When it searches:** only when a question needs current or changing information: news, prices, schedules, recent releases. Questions about stable knowledge ("plan a dinner menu") don't search.
+- **Sources:** the answer names and links the sources it used. Each search, page fetch and filtering step shows under **Behind the scenes**; click a step to see the search terms and the results it found.
+- **Which pages it reads:** only addresses you gave it or that a search returned. When it tries another address, that step shows as **failed** with "url not in prior context". That's expected, and the answer goes on without it.
+- **Limits per answer:** up to 5 searches and 5 page reads, and at most about 20,000 tokens from any one page.
+- **Cost:** a search is $10 per 1,000 ($0.01 each), plus the tokens of what Claude reads; fetching a page costs only those tokens. Search results are filtered by code that Anthropic runs at no extra charge. A news question with a few searches and page reads comes to about 10 to 15 cents.
+- **Follow-ups:** only the text of earlier answers is sent with the next question, so Claude searches again when it needs fresh results.
+- **Turn them off** with `CLAUDE_WEB_TOOLS=off` in `.env`, then restart the app. A company's Console admin can also turn web search or web fetch off for its organization. That account then answers without the tool (the server log says so once), and the other accounts keep it.
+- **Older models:** models before Claude 4.6 (such as `claude-haiku-4-5`) search without the filtering step, so their searches put more text in front of Claude and cost more tokens.
+
+### Usage
+
+Click the account name at the top left to see what the account has used through this app: questions, web searches, page fetches and an estimated cost, for today, the last 7 and 30 days and all time, plus today's tokens.
+
+- **Where it's kept:** in `.local/usage.json` in the project folder, on your computer only (git ignores it). Delete the file to start over.
+- **Per account:** each account in the menu has its own tally, by the name shown in the menu.
+- **What it counts:** only answers from this app, and only answers that finished. Claude Code, other apps and failed questions on the same account aren't counted.
+- **The cost is an estimate:** from token counts and list prices, including the cheaper price for tokens read from the cache. The Claude Console's Usage and Cost pages show the real bill. A model without a known price shows a `+` after the cost.
+- **Server log:** each answer's line also names the account, and ends with its searches and fetches when there were any.
 
 ### Connecting tools (MCP servers)
 
@@ -281,8 +306,9 @@ Good to know:
 ## How it works
 
 - **Generation.** `/api/chat` (`src/lib/chat-handler.ts`) builds the full OpenUI 1.0 system prompt from the library spec and prompt options (`generateSystemPrompt`) and streams a Claude response with `client.beta.messages.stream`. Thinking is adaptive (always on for Opus 5.5) at the effort in `CLAUDE_EFFORT`; output is capped at 32,000 tokens.
-- **Streaming.** The route relays Claude's stream events (`message_start`, `content_block_delta`, `message_delta`, `message_stop`, `error`) unchanged as server-sent events. The page reads them with its own small adapter, `claudeStreamAdapter` in `src/lib/claude-stream.ts`, which shows only text: thinking is never displayed. An answer cut off at the token cap, or declined, ends with a message in the chat. Messages go to the server in the chat interface's own format, and the server keeps only user and assistant text.
-- **Server log.** Each answer logs one line: the model, the stop reason, seconds to the first text and to the end, and token counts including cache reads and writes.
+- **Streaming.** The route relays Claude's stream events (`message_start`, `content_block_start`, `content_block_delta`, `message_delta`, `message_stop`, `error`) as server-sent events. The page reads them with its own small adapter, `claudeStreamAdapter` in `src/lib/claude-stream.ts`, which shows the answer's text and lists tool calls (web search, web fetch, their code steps, MCP) under Behind the scenes; thinking is never displayed.
+- **Web tools.** Requests include `web_search_20260318` and `web_fetch_20260318`, which filter results with code on Anthropic's side (dynamic filtering). A long tool turn can stop with `pause_turn`; the server then sends what Claude wrote so far back as an assistant turn and relays the continuation in the same stream, up to 3 times. An answer cut off at the token cap, or declined, ends with a message in the chat. Messages go to the server in the chat interface's own format, and the server keeps only user and assistant text.
+- **Server log and usage.** Each answer logs one line: the account, the model, the stop reason, seconds to the first text and to the end, token counts including cache reads and writes, and web searches and fetches. The same numbers go into the usage tally (`src/lib/usage.ts`).
 - **Caching.** The system prompt is about 15,000 tokens and the same on every request, so it carries a cache breakpoint; automatic caching covers the growing conversation. Later turns read both from the cache.
 - **Refusals.** Requests opt into server-side fallbacks (`fallbacks: "default"`, beta `server-side-fallback-2026-07-01`): if a safety classifier declines, the API reruns the request on a suitable model in the same stream. If every model declines, the page shows "Claude declined this request."
 - **No correction step.** The original ran answers through OpenUI Gateway, which corrected generated OpenUI Lang; here Claude's output is rendered as written. `src/lib/prompt-options.ts` adds rules for mistakes Claude was seen making, such as reading a field with `rows[$metric]`, which OpenUI Lang doesn't support.

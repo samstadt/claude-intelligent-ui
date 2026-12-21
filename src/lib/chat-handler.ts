@@ -1,6 +1,7 @@
 import { ACCOUNT_HEADER, accountFor, type Account } from "@/lib/account";
 import { MCP_BETA, McpConfigError, mcpFor, type McpSetup } from "@/lib/mcp";
 import { hasAllowedOrigin } from "@/lib/same-origin";
+import { recordUsage } from "@/lib/usage";
 import Anthropic from "@anthropic-ai/sdk";
 import type { BetaMessageParam } from "@anthropic-ai/sdk/resources/beta/messages";
 import { generateSystemPrompt, type LibrarySpec } from "@openuidev/lang-core";
@@ -12,8 +13,10 @@ import type { PromptOptions } from "@openuidev/react-lang";
 // spec and prompt options (about 15,000 tokens). It is identical on every request,
 // so it is cached: after the first request it is read back at a tenth of the price.
 //
-// The response relays Claude's stream events unchanged, as server-sent events; the
-// page reads them with claudeStreamAdapter (src/lib/claude-stream.ts).
+// The response relays Claude's stream events as server-sent events (a turn continued
+// after pause_turn reads as one message); the page reads them with claudeStreamAdapter
+// (src/lib/claude-stream.ts). Each answer's usage is logged and added to the account's
+// tally (src/lib/usage.ts).
 
 const MODEL = process.env.CLAUDE_MODEL ?? "claude-opus-5-5";
 
@@ -38,6 +41,32 @@ const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-opus-5", "claude-son
 // Effort is accepted by current models; these older ones reject it.
 // (Dated ids such as claude-sonnet-4-20250514 are Sonnet 4 and Opus 4.)
 const NO_EFFORT = /^claude-(3|haiku-4|sonnet-4-[025]|opus-4-[012])/;
+
+// Web search and web fetch run on Anthropic's servers: Claude searches when a question needs
+// current information and reads pages it found or was given. Search costs $10 per 1,000
+// searches on top of tokens; fetch costs only the tokens of what it reads. CLAUDE_WEB_TOOLS=off
+// turns both off. The caps keep one answer from running up searches or reading huge pages.
+const WEB_TOOLS = process.env.CLAUDE_WEB_TOOLS?.trim().toLowerCase() !== "off";
+// Models before Claude 4.6 can't filter results with code (dynamic filtering): they call the
+// tools directly, or the API rejects the request.
+const NO_DYNAMIC_FILTERING = /^claude-(3|haiku-4|sonnet-4-[025]|opus-4-[0125])/;
+const DIRECT = NO_DYNAMIC_FILTERING.test(MODEL) ? { allowed_callers: ["direct" as const] } : {};
+const WEB_TOOL_DEFS: (Anthropic.Beta.Messages.BetaToolUnion & { name: "web_search" | "web_fetch" })[] = [
+  { type: "web_search_20260318", name: "web_search" as const, max_uses: 5, ...DIRECT },
+  { type: "web_fetch_20260318", name: "web_fetch" as const, max_uses: 5, max_content_tokens: 20_000, ...DIRECT },
+];
+// A Console admin can turn web search or web fetch off for an organization; a request that
+// includes a disabled tool then fails with a 400 saying it isn't enabled. Such an account
+// answers without that tool from then on (until the app restarts).
+const WEB_OFF = /\bweb[ _](search|fetch)\b[^.]*\bnot enabled\b/i;
+const webOff = new Map<string, Set<string>>();
+const WEB_RULES =
+  "You can search the web and fetch pages. Use them when the question needs current or changing information (news, prices, schedules, recent releases), and not for stable knowledge. " +
+  "Fetch only addresses that the user gave or that a search returned: other addresses are refused. " +
+  "When an answer uses them, name the sources in the answer and link each one, and say when you looked if timing matters. Never present search results as your own knowledge.";
+
+// A long search turn can pause (stop_reason pause_turn); the server continues it this many times.
+const MAX_CONTINUATIONS = 3;
 
 /**
  * The browser sends the whole conversation each turn. Keep only user and assistant
@@ -141,29 +170,57 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
     }
     const fallback = FALLBACK_MODELS.has(MODEL);
     const betas = [...(fallback ? [FALLBACK_BETA] : []), ...(mcp ? [MCP_BETA] : [])];
+    const off = webOff.get(key) ?? new Set<string>();
+    const webTools = () => (WEB_TOOLS ? WEB_TOOL_DEFS.filter((tool) => !off.has(tool.name)) : []);
+    let tools = [...webTools(), ...(mcp?.toolsets ?? [])];
     const startedAt = Date.now();
-    const stream = client.beta.messages.stream(
-      {
-        model: MODEL,
-        max_tokens: MAX_OUTPUT_TOKENS,
-        // One breakpoint on the fixed prompt, plus automatic caching of the growing conversation.
-        system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
-        cache_control: { type: "ephemeral" },
-        messages,
-        ...(NO_EFFORT.test(MODEL) ? {} : { output_config: { effort: EFFORT } }),
-        ...(betas.length ? { betas } : {}),
-        ...(fallback ? { fallbacks: "default" as const } : {}),
-        ...(mcp ? { mcp_servers: mcp.servers, tools: mcp.toolsets } : {}),
-      },
-      { signal: req.signal }, // stop generating when the browser aborts
-    );
+    // One request to Claude. A paused turn is continued by sending what it has written so far
+    // back as an assistant turn (with the container its code ran in, if any).
+    const ask = (conversation: BetaMessageParam[], container?: string) =>
+      client.beta.messages.stream(
+        {
+          model: MODEL,
+          max_tokens: MAX_OUTPUT_TOKENS,
+          // One breakpoint on the fixed prompt, plus automatic caching of the growing conversation.
+          system: [
+            { type: "text", text: system, cache_control: { type: "ephemeral" } },
+            ...(webTools().length ? [{ type: "text" as const, text: WEB_RULES }] : []),
+          ],
+          cache_control: { type: "ephemeral" },
+          messages: conversation,
+          ...(NO_EFFORT.test(MODEL) ? {} : { output_config: { effort: EFFORT } }),
+          ...(betas.length ? { betas } : {}),
+          ...(fallback ? { fallbacks: "default" as const } : {}),
+          ...(tools.length ? { tools } : {}),
+          ...(mcp ? { mcp_servers: mcp.servers } : {}),
+          ...(container ? { container } : {}),
+        },
+        { signal: req.signal }, // stop generating when the browser aborts
+      );
+    let stream = ask(messages);
 
     // Wait for the first event, so a bad key or model is an HTTP error the page shows,
     // not a stream that ends with nothing in it.
-    const events = stream[Symbol.asyncIterator]();
+    let events = stream[Symbol.asyncIterator]();
     let first: IteratorResult<unknown>;
     try {
-      first = await events.next();
+      for (;;) {
+        try {
+          first = await events.next();
+          break;
+        } catch (err) {
+          // The account's organization has turned a web tool off: ask again without it.
+          const match = err instanceof Anthropic.BadRequestError ? WEB_OFF.exec(err.message) : null;
+          const name = match ? `web_${match[1].toLowerCase()}` : "";
+          if (!match || off.has(name) || !webTools().some((tool) => tool.name === name)) throw err;
+          off.add(name);
+          webOff.set(key, off);
+          console.warn(`[chat] ${account.label}: ${name.replace("_", " ")} is turned off for this organization; answering without it`);
+          tools = [...webTools(), ...(mcp?.toolsets ?? [])];
+          stream = ask(messages);
+          events = stream[Symbol.asyncIterator]();
+        }
+      }
     } catch (err) {
       console.error(err);
       // The SDK reads a sign-in once, when the client is made, and keeps a failure. Drop the
@@ -183,20 +240,48 @@ export function createChatHandler(librarySpec: LibrarySpec, promptOptions: Promp
       async start(controller) {
         let firstTextAt = 0;
         let stopReason: string | null = null;
+        const used = { input: 0, cacheRead: 0, cacheWrite: 0, output: 0, webSearches: 0, webFetches: 0, mcpCalls: 0 };
+        let model = MODEL;
+        let written: Anthropic.Beta.Messages.BetaContentBlockParam[] = [];
         try {
-          for (let result = first; !result.done; result = await events.next()) {
-            const event = result.value as Anthropic.Beta.Messages.BetaRawMessageStreamEvent;
-            if (!firstTextAt && event.type === "content_block_delta" && event.delta.type === "text_delta") firstTextAt = Date.now();
-            if (event.type === "message_delta") stopReason = event.delta.stop_reason ?? stopReason;
-            send(controller, event);
+          for (let leg = 0; ; leg++) {
+            const canContinue = leg < MAX_CONTINUATIONS;
+            let paused = false;
+            for (let result = leg === 0 ? first : await events.next(); !result.done; result = await events.next()) {
+              const event = result.value as Anthropic.Beta.Messages.BetaRawMessageStreamEvent;
+              if (!firstTextAt && event.type === "content_block_delta" && event.delta.type === "text_delta") firstTextAt = Date.now();
+              if (event.type === "message_delta") {
+                stopReason = event.delta.stop_reason ?? stopReason;
+                paused = stopReason === "pause_turn" && canContinue;
+              }
+              // A continued turn reads as one answer on the page: no second start, and no end
+              // (or pause) until the last part.
+              if (leg > 0 && event.type === "message_start") continue;
+              if (paused && (event.type === "message_delta" || event.type === "message_stop")) continue;
+              send(controller, event);
+            }
+            const final = await stream.finalMessage();
+            model = final.model;
+            used.input += final.usage.input_tokens;
+            used.cacheRead += final.usage.cache_read_input_tokens ?? 0;
+            used.cacheWrite += final.usage.cache_creation_input_tokens ?? 0;
+            used.output += final.usage.output_tokens;
+            used.webSearches += final.usage.server_tool_use?.web_search_requests ?? 0;
+            used.webFetches += final.usage.server_tool_use?.web_fetch_requests ?? 0;
+            used.mcpCalls += final.content.filter((block) => block.type === "mcp_tool_use").length;
+            if (!paused) break;
+            // Continue the paused turn with everything written so far.
+            written = [...written, ...(final.content as Anthropic.Beta.Messages.BetaContentBlockParam[])];
+            stream = ask([...messages, { role: "assistant", content: written }], final.container?.id);
+            events = stream[Symbol.asyncIterator]();
           }
-          // One line per answer in the server log: how long it took and what the cache saved.
-          const { model, usage, content } = await stream.finalMessage();
-          const mcpCalls = content.filter((block) => block.type === "mcp_tool_use").length;
+          recordUsage(account.label, { model, ...used });
+          // One line per answer in the server log: how long it took and what it used.
           console.log(
             `[chat] ${account.label} ${model} ${stopReason} first text ${(firstTextAt - startedAt) / 1000}s, done ${(Date.now() - startedAt) / 1000}s;` +
-              ` input ${usage.input_tokens}, cache read ${usage.cache_read_input_tokens ?? 0}, cache write ${usage.cache_creation_input_tokens ?? 0}, output ${usage.output_tokens}` +
-              (mcp ? `; MCP calls ${mcpCalls}` : ""),
+              ` input ${used.input}, cache read ${used.cacheRead}, cache write ${used.cacheWrite}, output ${used.output}` +
+              (used.webSearches || used.webFetches ? `; web searches ${used.webSearches}, fetches ${used.webFetches}` : "") +
+              (mcp ? `; MCP calls ${used.mcpCalls}` : ""),
           );
         } catch (err) {
           if (!req.signal.aborted) console.error(err);

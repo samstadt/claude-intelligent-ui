@@ -179,20 +179,74 @@ strong {
   border-bottom: 1.5px solid currentColor;
   transform: rotate(45deg);
 }
-.account-menu__list {
+.account-menu__panel {
   position: absolute;
   top: calc(100% + 6px);
   left: 0;
   z-index: 50;
-  min-width: 180px;
-  margin: 0;
+  width: 340px;
   padding: 4px;
-  list-style: none;
   background: #fff;
   border: 1px solid #e4e3df;
   border-radius: 10px;
   box-shadow: 0 8px 24px rgba(18, 60, 47, 0.12);
   outline: none;
+}
+.account-menu__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  outline: none;
+}
+.account-usage {
+  margin: 4px 0 0;
+  padding: 10px 10px 6px;
+  color: #3d3d3a;
+  font-size: 12px;
+}
+.account-menu__list + .account-usage {
+  border-top: 1px solid #eeede9;
+}
+.account-usage__title {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.account-usage__title span {
+  color: #8a8984;
+  font-weight: 400;
+}
+.account-usage__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.account-usage__table th,
+.account-usage__table td {
+  padding: 3px 0;
+  text-align: right;
+  font-weight: 400;
+}
+.account-usage__table thead th {
+  color: #8a8984;
+  font-size: 11px;
+}
+.account-usage__table tbody th {
+  text-align: left;
+  color: #3d3d3a;
+}
+.account-usage__table tbody tr:first-child td {
+  color: #123C2F;
+  font-weight: 600;
+}
+.account-usage__tokens {
+  margin-top: 8px;
+  color: #3d3d3a;
+}
+.account-usage__note {
+  margin-top: 6px;
+  color: #8a8984;
+  font-size: 11px;
+  line-height: 15px;
 }
 .account-menu__heading {
   padding: 6px 10px 4px;

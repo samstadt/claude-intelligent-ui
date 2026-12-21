@@ -3,9 +3,10 @@ import { EventType, type AGUIEvent, type StreamProtocolAdapter } from "@openuide
 /**
  * Reads the Messages API stream that /api/chat relays (Claude's own event types:
  * message_start, content_block_delta, message_delta, message_stop, error) and turns
- * it into the events the chat interface renders: the answer's text, and the calls Claude
- * makes to MCP servers with their results (src/lib/mcp.ts). Thinking blocks, tool
- * listings and a fallback's switch marker are skipped.
+ * it into the events the chat interface renders: the answer's text, and the tools Claude
+ * uses with their results: web search and web fetch (and the code that filters their
+ * results), and MCP servers (src/lib/mcp.ts). Thinking blocks, tool listings and a
+ * fallback's switch marker are skipped.
  */
 export const claudeStreamAdapter = (): StreamProtocolAdapter => ({
   async *parse(response: Response): AsyncIterable<AGUIEvent> {
@@ -15,7 +16,7 @@ export const claudeStreamAdapter = (): StreamProtocolAdapter => ({
     let buffer = "";
     let messageId = "";
     let stopReason: string | null = null;
-    // MCP tool calls in progress, by content block index.
+    // Tool calls in progress, by content block index.
     const toolCalls = new Map<number, string>();
 
     const handle = function* (event: ClaudeEvent): Generator<AGUIEvent> {
@@ -26,21 +27,22 @@ export const claudeStreamAdapter = (): StreamProtocolAdapter => ({
           break;
         case "content_block_start": {
           const block = event.content_block;
-          if (block?.type === "mcp_tool_use" && block.id && event.index !== undefined) {
+          if ((block?.type === "mcp_tool_use" || block?.type === "server_tool_use") && block.id && event.index !== undefined) {
             toolCalls.set(event.index, block.id);
-            const toolCallName = block.server_name ? `${block.server_name}: ${block.name}` : (block.name ?? "tool");
+            const toolCallName = block.server_name ? `${block.server_name}: ${block.name}` : toolLabel(block.name);
             yield { type: EventType.TOOL_CALL_START, toolCallId: block.id, toolCallName, parentMessageId: messageId } as AGUIEvent;
             const input = block.input && Object.keys(block.input).length ? JSON.stringify(block.input) : "";
             if (input) yield { type: EventType.TOOL_CALL_ARGS, toolCallId: block.id, delta: input } as AGUIEvent;
-          } else if (block?.type === "mcp_tool_result" && block.tool_use_id) {
-            const content = resultText(block.content);
+          } else if (block?.type?.endsWith("_tool_result") && block.tool_use_id) {
+            const content = block.type === "mcp_tool_result" ? resultText(block.content) : serverResultText(block);
+            const failed = block.is_error || isServerError(block);
             yield {
               type: EventType.TOOL_CALL_RESULT,
               messageId: `${block.tool_use_id}_result`,
               toolCallId: block.tool_use_id,
               role: "tool",
               content,
-              ...(block.is_error ? { isError: true, error: content || "The tool failed." } : {}),
+              ...(failed ? { isError: true, error: content || "The tool failed." } : {}),
             } as AGUIEvent;
           }
           break;
@@ -69,6 +71,8 @@ export const claudeStreamAdapter = (): StreamProtocolAdapter => ({
           yield { type: EventType.TEXT_MESSAGE_END, messageId } as AGUIEvent;
           if (stopReason === "max_tokens") {
             yield { type: EventType.RUN_ERROR, message: "The answer was cut off. Try a shorter request." } as AGUIEvent;
+          } else if (stopReason === "pause_turn") {
+            yield { type: EventType.RUN_ERROR, message: "The answer took too many steps and stopped early. Try a narrower question." } as AGUIEvent;
           } else if (stopReason === "refusal") {
             yield { type: EventType.RUN_ERROR, message: "Claude declined this request." } as AGUIEvent;
           }
@@ -108,6 +112,62 @@ function resultText(content: string | Array<{ type?: string; text?: string }> | 
     typeof content === "string"
       ? content
       : (content ?? []).map((part) => (part.type === "text" ? (part.text ?? "") : `[${part.type ?? "content"}]`)).join("\n");
+  return text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}…` : text;
+}
+
+/** How the timeline names Anthropic's own tools. */
+function toolLabel(name: string | undefined): string {
+  switch (name) {
+    case "web_search":
+      return "Web search";
+    case "web_fetch":
+      return "Web fetch";
+    case "code_execution":
+    case "bash_code_execution":
+    case "text_editor_code_execution":
+      return "Code: filter results";
+    default:
+      return name ?? "tool";
+  }
+}
+
+type ServerResult = NonNullable<ClaudeEvent["content_block"]>;
+type Item = Record<string, unknown>;
+
+/** A server tool's error code, when its result is an error. */
+function errorCode(block: ServerResult): string | null {
+  const content = block.content as unknown as Item | undefined;
+  if (!content || Array.isArray(content) || typeof content !== "object") return null;
+  return typeof content.error_code === "string" ? content.error_code : null;
+}
+const isServerError = (block: ServerResult) => errorCode(block) !== null;
+
+/** A web search, web fetch or code run's result, as text for the timeline. */
+function serverResultText(block: ServerResult): string {
+  const code = errorCode(block);
+  if (code) return `Failed: ${code.replaceAll("_", " ")}`;
+  const content = block.content as unknown;
+  let text = "";
+  if (block.type === "web_search_tool_result" && Array.isArray(content)) {
+    // Each result: its title, address and age. (The page text itself is encrypted.)
+    text = (content as Item[])
+      .map((r) => [r.title, r.url, r.page_age ? `updated ${r.page_age}` : ""].filter(Boolean).join("\n"))
+      .join("\n\n");
+    if (!text) text = "No results.";
+  } else if (block.type === "web_fetch_tool_result" && content && typeof content === "object") {
+    const result = content as Item;
+    const doc = (result.content ?? {}) as Item;
+    const source = (doc.source ?? {}) as Item;
+    const body = source.type === "text" && typeof source.data === "string" ? source.data : "";
+    text = [doc.title, result.url, result.retrieved_at ? `retrieved ${result.retrieved_at}` : "", body].filter(Boolean).join("\n");
+  } else if (content && typeof content === "object" && !Array.isArray(content)) {
+    // A code run: what it printed. Code that filters search results returns it encrypted.
+    const run = content as Item;
+    text =
+      typeof run.type === "string" && run.type.startsWith("encrypted_")
+        ? "Filtered the results. (Only Claude can read this step's output.)"
+        : [run.stdout, run.stderr].filter((t) => typeof t === "string" && t).join("\n");
+  }
   return text.length > MAX_RESULT_CHARS ? `${text.slice(0, MAX_RESULT_CHARS)}…` : text;
 }
 
